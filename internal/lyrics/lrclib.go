@@ -2,7 +2,7 @@ package lyrics
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -17,9 +17,11 @@ import (
 )
 
 type record struct {
-	TrackName, ArtistName, SyncedLyrics string
-	Duration                            float64
-	Instrumental                        bool
+	TrackName    string  `json:"trackName"`
+	ArtistName   string  `json:"artistName"`
+	SyncedLyrics string  `json:"syncedLyrics"`
+	Duration     float64 `json:"duration"`
+	Instrumental bool    `json:"instrumental"`
 }
 
 var noMatch = errors.New("No timed lyrics on LRCLIB. Open a local file.")
@@ -111,7 +113,7 @@ func (lib *Library) query(ctx context.Context, endpoint string, q url.Values, re
 	default:
 		return fmt.Errorf("LRCLIB returned HTTP %d", resp.StatusCode)
 	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, maxSize)).Decode(result); err != nil {
+	if err := json.UnmarshalRead(io.LimitReader(resp.Body, maxSize), result); err != nil {
 		return errors.New("Invalid LRCLIB response")
 	}
 	return nil

@@ -213,6 +213,18 @@ func TestMenuScrolling(t *testing.T) {
 	})
 }
 
+func TestPreferencesIgnoreKeyCase(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	data := []byte(`{"online":false,"fontSize":32,"position":{"x":20,"y":30}}`)
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	p := readPreferences(path)
+	if p.Online || !p.Desktop || p.FontSize != 32 || p.Position == nil || p.Position.X != 20 || p.Position.Y != 30 {
+		t.Fatalf("unexpected preferences: %+v", p)
+	}
+}
+
 func TestMoonrailUpgrade(t *testing.T) {
 	config, music := t.TempDir(), t.TempDir()
 	legacy := filepath.Join(config, "LyricsX Go", "settings.json")

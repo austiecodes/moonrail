@@ -86,6 +86,7 @@ func TestSearchFallback(t *testing.T) {
 			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`[
 				{"trackName":"Test","artistName":"Other","duration":122,"syncedLyrics":"[00:00]Other artist"},
 				{"trackName":"Test live","artistName":"Example","duration":122,"syncedLyrics":"[00:00]Live"},
+				{"trackName":"Test","artistName":"Example","duration":122,"instrumental":true,"syncedLyrics":"[00:00]Instrumental"},
 				{"trackName":"Test","artistName":"Example","duration":126,"syncedLyrics":"[00:00]Long"},
 				{"trackName":"test","artistName":"Example","duration":121,"syncedLyrics":"[00:00]Match"}
 			]`))}, nil

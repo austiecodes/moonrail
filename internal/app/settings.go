@@ -1,7 +1,7 @@
 package app
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"log"
 	"os"
 	"path/filepath"
@@ -29,7 +29,7 @@ func readPreferences(paths ...string) preferences {
 		}
 		prefs := defaults
 		if err == nil {
-			err = json.Unmarshal(data, &prefs)
+			err = json.Unmarshal(data, &prefs, json.MatchCaseInsensitiveNames(true))
 		}
 		if err == nil {
 			return prefs

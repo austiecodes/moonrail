@@ -1,0 +1,5 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>Moonrail</title>
+  <path fill="#fdfaec" stroke="#fdfaec" stroke-width="4" d="M315 100H709C785 100 824 109 863 146C906 185 924 228 924 315V709C924 796 906 839 863 878C824 915 785 924 709 924H315C239 924 200 915 161 878C118 839 100 796 100 709V315C100 228 118 185 161 146C200 109 239 100 315 100Z"/>
+  <image x="152" y="152" width="720" height="720" xlink:href="logo.svg"/>
+</svg>

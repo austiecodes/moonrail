@@ -2,6 +2,9 @@ package app
 
 import (
 	"bytes"
+	"image"
+	"image/draw"
+	"image/png"
 	"strings"
 	"testing"
 
@@ -58,11 +61,11 @@ func TestPanelLayout(t *testing.T) {
 	})
 }
 
-func TestMenuWaveformStaysFixed(t *testing.T) {
+func TestMenuLogoStaysFixed(t *testing.T) {
 	mygo.RunOnMain(func() {
 		m := menuLyrics{strip: renderStrip("The river bends beneath the tracks, and morning finds us on the coast")}
 		before := bytes.Clone(m.viewport(0).Pix)
-		end := m.viewport(m.strip.Rect.Dx() - menuWidth*menuScale)
+		end := m.viewport(m.strip.Rect.Dx() - menuTextWidth*menuScale)
 		if bytes.Equal(before, end.Pix) {
 			t.Error("the long line did not move")
 		}
@@ -70,8 +73,49 @@ func TestMenuWaveformStaysFixed(t *testing.T) {
 			i := y * end.Stride
 			j := i + menuLeading*menuScale*4
 			if !bytes.Equal(before[i:j], end.Pix[i:j]) {
-				t.Fatal("waveform moved with the lyric")
+				t.Error("logo moved with the lyric")
+				return
 			}
 		}
+	})
+}
+
+func TestMenuLogoAcrossStates(t *testing.T) {
+	a := testApp(t)
+	mygo.RunOnMain(func() {
+		got := image.NewRGBA(menuLogo.Bounds())
+		if bytes.Equal(got.Pix, menuLogo.Pix) {
+			t.Error("empty menu logo")
+			return
+		}
+		check := func(state string, width int) {
+			t.Helper()
+			img, err := png.Decode(bytes.NewReader(a.menu.buffer.Bytes()))
+			if err != nil {
+				t.Errorf("%s: %v", state, err)
+				return
+			}
+			if img.Bounds().Dx() != width*menuScale || img.Bounds().Dy() != menuHeight*menuScale {
+				t.Errorf("%s: unexpected bounds %v", state, img.Bounds())
+				return
+			}
+			draw.Draw(got, got.Bounds(), img, image.Point{}, draw.Src)
+			if !bytes.Equal(got.Pix, menuLogo.Pix) {
+				t.Errorf("%s: logo changed", state)
+			}
+		}
+		check("startup", menuHeight)
+		a.demo()
+		check("lyrics", menuWidth)
+		a.menuBar.Set(false)
+		a.refresh()
+		check("disabled", menuHeight)
+		a.menuBar.Set(true)
+		a.refresh()
+		check("enabled", menuWidth)
+		a.menu.update(a.tray, frame{display: display{title: "Night train"}}, true)
+		check("title", menuWidth)
+		a.menu.update(a.tray, frame{}, true)
+		check("idle", menuHeight)
 	})
 }

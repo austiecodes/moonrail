@@ -123,8 +123,11 @@ func (a *app) preferredBounds() mygo.Rectangle {
 
 func (a *app) ready() {
 	var err error
-	a.tray, err = mygo.NewTray(mygo.TrayOptions{ID: "lyrics", Title: "♫", ToolTip: name})
+	a.tray, err = mygo.NewTray(mygo.TrayOptions{ID: "lyrics", ToolTip: name})
 	if err != nil {
+		log.Fatal(err)
+	}
+	if err := a.menu.setIcon(a.tray, menuLogo); err != nil {
 		log.Fatal(err)
 	}
 	a.tray.SetAccessibilityLabel(name)
@@ -154,18 +157,18 @@ func (a *app) caption() {
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.End)).Children(func() {
 		ui.Row().DragWindow().OnWindowDoubleClick(a.resetPosition).Style(
 			s.MaxWidth(s.Fill), s.Align(s.Center), s.Gap(16), s.Padding(14, 20),
-			s.Background(s.RGBA(12, 24, 34, 0.91)), s.Radius(16),
-			s.BorderWidth(1), s.BorderColor(s.RGBA(255, 255, 255, 0.1)),
+			s.Background(colors.Overlay), s.Radius(16),
+			s.BorderWidth(1), s.BorderColor(colors.OverlayBorder),
 		).Children(func() {
-			ui.Box().Style(s.Width(20), s.Height(22), s.NoShrink(true)).Draw(func(p *ui.Painter, r ui.Rect) { waveform(p, r, mint) })
+			ui.Image(logo).Style(s.Size(22), s.NoShrink(true))
 			ui.Column().Style(s.MinWidth(0), s.Gap(4)).Children(func() {
 				ui.Text(func() string { return a.state.Get().line.Text }).Style(s.MaxLines(2),
-					s.TextColor(s.Hex("#f8fcff")), s.Dynamic(func() s.Attr { return s.FontSize(float32(a.fontSize.Get())) }), s.FontWeight(s.Semibold))
+					s.TextColor(colors.LyricsText), s.Dynamic(func() s.Attr { return s.FontSize(float32(a.fontSize.Get())) }), s.FontWeight(s.Semibold))
 				ui.Show(func() bool { return a.secondLine.Get() && a.state.Get().second != "" }, func() {
 					ui.Text(func() string { return a.state.Get().second }).Style(s.MaxLines(1), s.Dynamic(func() s.Attr {
-						color := s.Hex("#becbd4")
+						color := colors.LyricsMuted
 						if a.state.Get().line.Translation != "" {
-							color = mint
+							color = colors.LyricsAccent
 						}
 						return s.Of(s.TextColor(color), s.FontSize(float32(a.fontSize.Get())*0.64))
 					}))

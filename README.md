@@ -24,8 +24,13 @@ open "build/darwin-$(go env GOARCH)/Moonrail.app"
 Use the app bundle for playback. It includes the Automation usage description.
 When macOS asks, allow Moonrail to control Music or Spotify. You can review the
 permission in **System Settings → Privacy & Security → Automation**.
-The app has no Dock icon. Click **♫**, the track title, or the current line
-in the menu bar to open the controls.
+Click the Moonrail icon in the menu bar to open the controls.
+You can also click the track title or the current line in the menu bar.
+macOS sets the color of the menu bar icon to match the background.
+
+If you edit `assets/logo.svg` or `assets/AppIcon.svg`, run
+`rsvg-convert assets/AppIcon.svg -o assets/AppIcon.png` before you build
+the app. The menu bar uses `assets/logo-template.svg`.
 
 ## Try both displays
 
@@ -39,7 +44,8 @@ CGO_ENABLED=0 go run . -preview testdata/preview.lrcx
 
 - **Menu bar lyrics** shows the current line. Long lines scroll within a
   fixed width. Hover to read the entire line. When lyrics are missing, the
-  menu bar shows the song title. Turn the switch off to keep only **♫**.
+  menu bar shows the song title. Turn the switch off to show only the
+  Moonrail icon.
 - **Floating lyrics** shows the current line above other windows while
   music plays. The second line shows the first translation or the next
   lyric. Drag the caption to move it. Use **Recenter** to put it at the

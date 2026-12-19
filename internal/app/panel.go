@@ -33,13 +33,13 @@ func (a *app) togglePanel() {
 func (a *app) controls() {
 	tab := ui.NewSignal(0)
 	ctx := ui.Current()
-	ctx.SetThemes(ui.LightTheme().WithAccent(s.Hex("#087f72")), ui.DarkTheme().WithAccent(s.Hex("#238f81")))
-	ctx.Root().Style(s.Background(paper), s.TextColor(ink))
+	ctx.SetThemes(colors.Light, colors.Dark)
+	ctx.Root().Style(s.Background(s.Palette.Background), s.TextColor(s.Palette.Text))
 	ui.Shortcut(ui.Cmd, ui.KeyQ, mygo.App.Quit)
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(16), s.Gap(12)).Children(func() {
 		a.header()
 		a.nowPlaying()
-		ui.Segmented(tab, "Display", "Full lyrics").FillEqually().Label("View").Style(s.Background(inset), s.BorderWidth(0), s.Radius(9), s.Padding(3))
+		ui.Segmented(tab, "Display", "Full lyrics").FillEqually().Label("View").Style(s.Background(s.Palette.Surface), s.BorderWidth(0), s.Radius(9), s.Padding(3))
 		ui.Column().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
 			ui.Show(func() bool { return tab.Get() == 0 }, a.settings, a.fullLyrics)
 		})
@@ -50,7 +50,7 @@ func (a *app) controls() {
 
 func (a *app) header() {
 	ui.Row().Style(row, s.Gap(12), s.Height(44)).Children(func() {
-		ui.Box().Style(s.Size(44), s.NoShrink(true)).Draw(record)
+		ui.Image(logo).Style(s.Size(44), s.NoShrink(true))
 		ui.Column().Style(s.Grow(1), s.Width(0), s.MinWidth(0), s.Gap(3)).Children(func() {
 			ui.Text(func() string {
 				if title := a.state.Get().title; title != "" {
@@ -79,10 +79,10 @@ func (a *app) header() {
 
 func (a *app) transport(label, symbol string, action player.Command) {
 	button := quietButton(label, func() { a.control(action, 0) }).Tooltip(label).Style(s.Size(32), s.Padding(0), s.Radius(16))
-	color := ink
+	color := s.Palette.Text
 	if action == player.PlayPause {
-		button.Style(s.Size(36), s.Radius(18), s.Background(ink), s.Hover(s.Background(secondary)), s.Pressed(s.Background(accent)))
-		color = paper
+		button.Style(s.Size(36), s.Radius(18), s.Background(s.Palette.Text), s.Hover(s.Background(s.Palette.TextMuted)), s.Pressed(s.Background(colors.Action)))
+		color = s.Palette.Background
 	}
 	button.Children(func() { symbolIcon(symbol).Size(16).Color(color) })
 }
@@ -103,14 +103,11 @@ func (a *app) nowPlaying() {
 	ui.Column().Style(s.Height(160), s.NoShrink(true), s.Padding(14, 16, 10), s.Gap(4)).
 		Draw(func(p *ui.Painter, r ui.Rect) {
 			p.Clip(r, 14, func() {
-				p.Fill(r, s.Hex("#0b1b29"), 0)
-				r.Y -= 6
-				r.H = 152
-				p.Image(nightTrain, r, ui.Cover)
+				p.Image(vinyl, r, ui.Cover)
 			})
 		}).Children(func() {
 		ui.Row().Style(row, s.Height(16)).Children(func() {
-			ui.Box().Style(s.Width(16), s.Height(14)).Draw(func(p *ui.Painter, r ui.Rect) { waveform(p, r, mint) })
+			ui.Image(logo).Style(s.Size(16))
 			ui.Text(func() string {
 				d := a.state.Get()
 				switch {
@@ -123,10 +120,10 @@ func (a *app) nowPlaying() {
 				default:
 					return "Waiting for music"
 				}
-			}).Style(s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(mint), s.MaxWidth(190), s.MaxLines(1)).TooltipTruncated()
+			}).Style(s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(colors.LyricsAccent), s.MaxWidth(190), s.MaxLines(1)).TooltipTruncated()
 		})
 		ui.Spacer()
-		ui.Text(func() string { return a.state.Get().message() }).Style(s.FontWeight(s.Semibold), s.FontSize(20), s.TextColor(s.Hex("#ffffff")), s.MaxLines(2)).TooltipTruncated()
+		ui.Text(func() string { return a.state.Get().message() }).Style(s.FontWeight(s.Semibold), s.FontSize(20), s.TextColor(colors.LyricsText), s.MaxLines(2)).TooltipTruncated()
 		ui.Text(func() string {
 			d := a.state.Get()
 			if d.status != "" {
@@ -136,8 +133,8 @@ func (a *app) nowPlaying() {
 				return "Open an LRC file or try the preview."
 			}
 			return d.second
-		}).Style(s.Height(18), s.FontSize(14), s.TextColor(s.Hex("#c2d9df")), s.MaxLines(1)).TooltipTruncated()
-		ui.Row().Style(row, s.Height(24), s.Padding(8, 0, 0), digits, s.TextColor(s.Hex("#d9ebee"))).Children(func() {
+		}).Style(s.Height(18), s.FontSize(14), s.TextColor(colors.LyricsMuted), s.MaxLines(1)).TooltipTruncated()
+		ui.Row().Style(row, s.Height(24), s.Padding(8, 0, 0), digits, s.TextColor(colors.LyricsText)).Children(func() {
 			ui.Text(func() string { return clock(a.state.Get().position) })
 			ui.ProgressBar(func() float64 {
 				d := a.state.Get()
@@ -145,7 +142,7 @@ func (a *app) nowPlaying() {
 					return 0
 				}
 				return float64(d.position) / float64(d.duration)
-			}).Style(s.Grow(1), s.Height(3), s.Radius(2), s.Background(s.RGBA(197, 228, 242, 0.25)), s.TextColor(mint))
+			}).Style(s.Grow(1), s.Height(3), s.Radius(2), s.Background(colors.ProgressTrack), s.TextColor(colors.LyricsAccent))
 			ui.Text(func() string { return clock(a.state.Get().duration) })
 		})
 	})
@@ -177,7 +174,7 @@ func (a *app) settings() {
 }
 
 func label(icon, title string) {
-	symbolIcon(icon).Size(16).Color(secondary)
+	symbolIcon(icon).Size(16).Color(s.Palette.TextMuted)
 	ui.Text(title).Style(s.Grow(1), s.FontSize(14))
 }
 
@@ -189,7 +186,7 @@ func setting(icon, title string, value *ui.Signal[bool], changed func()) {
 }
 
 func stepper(content func()) {
-	ui.Row().Style(s.Align(s.Center), s.Background(inset), s.Radius(8)).Children(content)
+	ui.Row().Style(s.Align(s.Center), s.Background(s.Palette.Surface), s.Radius(8)).Children(content)
 }
 
 func (a *app) timing() {
@@ -198,7 +195,7 @@ func (a *app) timing() {
 		label("timer", "Timing")
 		stepper(func() {
 			quietButton("Earlier", func() { a.offset += step; a.refresh() }).Disabled(unavailable).Children(func() { ui.Text("Earlier") })
-			quietButton("Reset timing", func() { a.offset = 0; a.refresh() }).Disabled(unavailable).Tooltip("Reset timing").Style(s.Width(72), s.TextColor(accent)).Children(func() {
+			quietButton("Reset timing", func() { a.offset = 0; a.refresh() }).Disabled(unavailable).Tooltip("Reset timing").Style(s.Width(72), s.TextColor(colors.Action)).Children(func() {
 				ui.Text(func() string { return fmt.Sprintf("%+.1f s", a.state.Get().offset.Seconds()) }).Style(digits)
 			})
 			quietButton("Later", func() { a.offset -= step; a.refresh() }).Disabled(unavailable).Children(func() { ui.Text("Later") })
@@ -209,7 +206,7 @@ func (a *app) timing() {
 func (a *app) textSize() {
 	ui.Row().Style(row, s.Height(36)).Children(func() {
 		label("textformat.size", "Text size")
-		quietButton("Recenter", a.resetPosition).Tooltip("Reset the floating window position").Style(s.TextColor(accent)).Children(func() { ui.Text("Recenter") })
+		quietButton("Recenter", a.resetPosition).Tooltip("Reset the floating window position").Style(s.TextColor(colors.Action)).Children(func() { ui.Text("Recenter") })
 		stepper(func() {
 			quietButton("Smaller text", func() { a.fontSize.Set(max(minFont, a.fontSize.Peek()-2)); a.save() }).
 				Disabled(func() bool { return a.fontSize.Get() <= minFont }).Style(s.Width(32)).Children(func() { symbolIcon("minus").Size(12) })
@@ -223,7 +220,7 @@ func (a *app) textSize() {
 func (a *app) footer() {
 	action := func(icon, title string, fn func()) ui.Element {
 		return quietButton(title, fn).Style(s.Padding(0, 6)).Children(func() {
-			symbolIcon(icon).Size(14).Color(secondary)
+			symbolIcon(icon).Size(14).Color(s.Palette.TextMuted)
 			ui.Text(title)
 		})
 	}
@@ -236,7 +233,7 @@ func (a *app) footer() {
 			action("play.circle", "Preview", a.demo)
 		})
 		ui.Spacer()
-		quietButton("Quit", mygo.App.Quit).Tooltip("Quit " + name).Style(s.Width(32)).Children(func() { symbolIcon("power").Color(secondary).Size(16) })
+		quietButton("Quit", mygo.App.Quit).Tooltip("Quit " + name).Style(s.Width(32)).Children(func() { symbolIcon("power").Color(s.Palette.TextMuted).Size(16) })
 	})
 }
 
@@ -250,17 +247,17 @@ func (a *app) fullLyrics() {
 		list := ui.List(items, func(l lyrics.Line) time.Duration { return l.At }, func(line lyrics.Line, r ui.ListRow) {
 			ui.Row().Style(row, s.Padding(10, 8), s.Radius(9), s.Dynamic(func() s.Attr {
 				if r.Index() == active.Get() {
-					return s.Of(s.TextColor(accent), s.Background(s.RGBA(33, 167, 149, 0.11)), s.FontWeight(s.Semibold))
+					return s.Of(s.TextColor(colors.Action), s.Background(colors.CurrentLine), s.FontWeight(s.Semibold))
 				}
-				return s.TextColor(secondary)
+				return s.TextColor(s.Palette.TextMuted)
 			})).Children(func() {
 				ui.Text(clock(line.At)).Style(digits, s.Width(38))
 				ui.Column().Style(s.Grow(1), s.Width(0), s.Gap(4)).Children(func() {
-					text := line.Text
-					if text == "" {
-						text = "♫"
+					if line.Text == "" {
+						ui.Icon(logoTemplate).Style(s.Size(18), s.AlignSelf(s.Start))
+					} else {
+						ui.Text(line.Text).Style(s.FontSize(17))
 					}
-					ui.Text(text).Style(s.FontSize(17))
 					if line.Translation != "" {
 						ui.Text(line.Translation).Style(muted, s.FontWeight(s.Regular))
 					}

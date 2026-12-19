@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"encoding/json"
@@ -41,10 +41,11 @@ func readPreferences(paths ...string) preferences {
 	return defaults
 }
 
-func newApp(config, music string) *app {
+func newApp(config, music, sampleLyrics string) *app {
 	settingsPath := filepath.Join(config, name, "settings.json")
 	prefs := readPreferences(settingsPath, filepath.Join(config, "LyricsX Go", "settings.json"))
 	return &app{
+		sampleLyrics: sampleLyrics,
 		settingsPath: settingsPath, position: prefs.Position,
 		library: lyrics.NewLibrary(filepath.Join(music, name), filepath.Join(music, "LyricsX")),
 		desktop: ui.NewSignal(prefs.Desktop), menuBar: ui.NewSignal(prefs.MenuBar), online: ui.NewSignal(prefs.Online),

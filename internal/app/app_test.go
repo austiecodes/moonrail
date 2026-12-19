@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"context"
@@ -15,13 +15,20 @@ import (
 	"github.com/austiecodes/moonrail/internal/player"
 )
 
+const previewPath = "../../testdata/preview.lrcx"
+
 func TestMain(m *testing.M) {
 	os.Exit(apptest.Run(m))
 }
 
 func testApp(t *testing.T) *app {
+	t.Helper()
+	sample, err := os.ReadFile(previewPath)
+	if err != nil {
+		t.Fatal(err)
+	}
 	dir := t.TempDir()
-	a := newApp(dir, dir)
+	a := newApp(dir, dir, string(sample))
 	mygo.RunOnMain(a.ready)
 	t.Cleanup(func() {
 		mygo.RunOnMain(func() {
@@ -34,7 +41,7 @@ func testApp(t *testing.T) *app {
 
 func TestPreviewControls(t *testing.T) {
 	a := testApp(t)
-	apptest.AnswerOpen([]string{"testdata/preview.lrcx"})
+	apptest.AnswerOpen([]string{previewPath})
 	mygo.RunOnMain(func() {
 		a.choose()
 		if !a.preview || !a.overlay.IsVisible() || a.timer == nil {
@@ -75,7 +82,7 @@ func TestPreviewControls(t *testing.T) {
 
 func TestTrackChange(t *testing.T) {
 	a := testApp(t)
-	doc, err := lyrics.Open("testdata/preview.lrcx")
+	doc, err := lyrics.Open(previewPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,13 +227,13 @@ func TestMoonrailUpgrade(t *testing.T) {
 	}
 	const original = `{"Online":false,"FontSize":32,"MenuBar":false}`
 	write(legacy, original)
-	a := newApp(config, music)
+	a := newApp(config, music, "")
 	if a.online.Peek() || a.menuBar.Peek() || a.fontSize.Peek() != 32 {
 		t.Fatal("legacy settings were not applied")
 	}
 	a.fontSize.Set(30)
 	a.writeSettings()
-	restarted := newApp(config, music)
+	restarted := newApp(config, music, "")
 	if restarted.fontSize.Peek() != 30 || restarted.online.Peek() || a.settingsPath != filepath.Join(config, "Moonrail", "settings.json") {
 		t.Fatal("Moonrail settings did not take precedence")
 	}

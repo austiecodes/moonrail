@@ -1,18 +1,15 @@
-package main
+package app
 
 import (
-	_ "embed"
-
 	"github.com/egoist/mygo/plugins/sfsymbols"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	"github.com/austiecodes/moonrail/assets"
 )
 
-//go:embed assets/night-train.svg
-var nightTrainSVG []byte
-
 var (
-	nightTrain = ui.MustParseSVG(nightTrainSVG)
+	nightTrain = ui.MustParseSVG(assets.NightTrainSVG)
 	ink        = s.LightDark(s.Hex("#192329"), s.Hex("#f4f7f8"))
 	secondary  = s.LightDark(s.Hex("#53636b"), s.Hex("#b5c0c8"))
 	accent     = s.LightDark(s.Hex("#056e65"), s.Hex("#84e6ce"))

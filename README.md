@@ -81,8 +81,8 @@ inside the bundle with `-verbose`.
 
 ## Upgrading from LyricsX
 
-Quit the previous app before you open Moonrail. The new bundle ID is
-`dev.austiecodes.moonrail`. macOS may ask for Automation access again.
+Quit the previous app before you open Moonrail. Moonrail uses the bundle ID
+`me.austie.moonrail`. macOS may ask for Automation access again.
 
 Moonrail saves preferences in `~/Library/Application Support/Moonrail/settings.json`.
 If this file does not exist, Moonrail reads the Go prototype's settings from

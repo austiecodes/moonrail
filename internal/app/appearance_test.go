@@ -32,7 +32,7 @@ func TestPanelLayout(t *testing.T) {
 			for _, dark := range []bool{false, true} {
 				tt := ui.NewTester(a.controls, width, panelHeight)
 				tt.SetDark(dark)
-				for _, label := range []string{"Previous track", "Pause", "Next track", "Timing", "Menu bar lyrics", "Larger text", "Search LRCLIB online", "Open LRC…", "Reload", "Preview", "Quit"} {
+				for _, label := range []string{"Previous track", "Pause", "Next track", "Timing", "Menu bar lyrics", "Show in Dock", "Larger text", "Search LRCLIB online", "Open LRC…", "Reload", "Preview", "Quit"} {
 					r, ok := tt.Find(label)
 					if !ok || r.W <= 0 || r.H <= 0 || r.X < 0 || r.Y < 0 || r.X+r.W > width || r.Y+r.H > panelHeight {
 						t.Errorf("width %.0f, dark %t: %q has bounds %v", width, dark, label, r)

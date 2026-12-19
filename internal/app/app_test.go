@@ -179,6 +179,32 @@ func TestDisplayPreferencesAndSeek(t *testing.T) {
 	})
 }
 
+func TestDockVisibility(t *testing.T) {
+	a := testApp(t)
+	mygo.RunOnMain(func() {
+		defer mygo.App.SetActivationPolicy(mygo.App.ActivationPolicy())
+		a.applyDock()
+		if !a.showInDock.Peek() || mygo.App.ActivationPolicy() != mygo.ActivationPolicyRegular {
+			t.Error("the Dock icon should be visible by default")
+		}
+		tt := ui.NewTester(a.controls, panelWidth, panelHeight)
+		defer tt.Close()
+		for _, want := range []mygo.ActivationPolicy{mygo.ActivationPolicyAccessory, mygo.ActivationPolicyRegular} {
+			if err := tt.Click("Show in Dock"); err != nil {
+				t.Error(err)
+				return
+			}
+			tt.Frame()
+			if got := mygo.App.ActivationPolicy(); got != want {
+				t.Errorf("activation policy = %q, want %q", got, want)
+			}
+			if readPreferences(a.settingsPath).ShowInDock != (want == mygo.ActivationPolicyRegular) {
+				t.Error("Dock visibility was not saved")
+			}
+		}
+	})
+}
+
 func TestMenuScrolling(t *testing.T) {
 	for _, tc := range []struct {
 		elapsed time.Duration
@@ -240,7 +266,7 @@ func TestMoonrailUpgrade(t *testing.T) {
 	const original = `{"Online":false,"FontSize":32,"MenuBar":false}`
 	write(legacy, original)
 	a := newApp(config, music, "")
-	if a.online.Peek() || a.menuBar.Peek() || a.fontSize.Peek() != 32 {
+	if a.online.Peek() || a.menuBar.Peek() || a.fontSize.Peek() != 32 || !a.showInDock.Peek() {
 		t.Fatal("legacy settings were not applied")
 	}
 	a.fontSize.Set(30)

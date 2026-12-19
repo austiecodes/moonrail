@@ -37,9 +37,10 @@ func Run(sampleLyrics string) error {
 	}
 	a := newApp(config, filepath.Join(home, "Music"), sampleLyrics)
 	a.verbose = *verbose
-	mygo.App.SetActivationPolicy(mygo.ActivationPolicyAccessory)
+	a.applyDock()
 	mygo.App.WhenReady(func() {
 		a.ready()
+		mygo.App.OnActivate(func(bool) { a.showPanel() })
 		if *preview != "" && a.open(*preview, true) {
 			return
 		}
@@ -53,8 +54,8 @@ func Run(sampleLyrics string) error {
 				*path = filepath.Join(cwd, *path)
 			}
 			a.open(*path, true)
-		} else if a.panel == nil {
-			a.togglePanel()
+		} else {
+			a.showPanel()
 		}
 	})
 	mygo.App.OnWillQuit(func(*mygo.QuitEvent) { a.close() })
@@ -66,6 +67,7 @@ type app struct {
 	menu                     menuLyrics
 	panel, overlay           *mygo.Window
 	desktop, menuBar, online *ui.Signal[bool]
+	showInDock               *ui.Signal[bool]
 	clickThrough, secondLine *ui.Signal[bool]
 	fontSize                 *ui.Signal[int]
 	settingsPath             string

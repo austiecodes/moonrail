@@ -15,13 +15,14 @@ import (
 
 type preferences struct {
 	Desktop, MenuBar, Online bool
+	ShowInDock               bool
 	ClickThrough, SecondLine bool
 	FontSize                 int
 	Position                 *mygo.Point `json:",omitempty"`
 }
 
 func readPreferences(paths ...string) preferences {
-	defaults := preferences{Desktop: true, MenuBar: true, Online: true, SecondLine: true, FontSize: 28}
+	defaults := preferences{Desktop: true, MenuBar: true, Online: true, ShowInDock: true, SecondLine: true, FontSize: 28}
 	for _, path := range paths {
 		data, err := os.ReadFile(path)
 		if os.IsNotExist(err) {
@@ -46,12 +47,27 @@ func newApp(config, music, sampleLyrics string) *app {
 	prefs := readPreferences(settingsPath, filepath.Join(config, "LyricsX Go", "settings.json"))
 	return &app{
 		sampleLyrics: sampleLyrics,
-		settingsPath: settingsPath, position: prefs.Position,
-		library: lyrics.NewLibrary(filepath.Join(music, name), filepath.Join(music, "LyricsX")),
-		desktop: ui.NewSignal(prefs.Desktop), menuBar: ui.NewSignal(prefs.MenuBar), online: ui.NewSignal(prefs.Online),
-		clickThrough: ui.NewSignal(prefs.ClickThrough), secondLine: ui.NewSignal(prefs.SecondLine),
-		fontSize: ui.NewSignal(min(max(prefs.FontSize, minFont), maxFont)),
-		state:    ui.NewSignal(display{}), stopPlayer: func() {}, stopLookup: func() {},
+		settingsPath: settingsPath,
+		position:     prefs.Position,
+		library:      lyrics.NewLibrary(filepath.Join(music, name), filepath.Join(music, "LyricsX")),
+		desktop:      ui.NewSignal(prefs.Desktop),
+		menuBar:      ui.NewSignal(prefs.MenuBar),
+		online:       ui.NewSignal(prefs.Online),
+		showInDock:   ui.NewSignal(prefs.ShowInDock),
+		clickThrough: ui.NewSignal(prefs.ClickThrough),
+		secondLine:   ui.NewSignal(prefs.SecondLine),
+		fontSize:     ui.NewSignal(min(max(prefs.FontSize, minFont), maxFont)),
+		state:        ui.NewSignal(display{}),
+		stopPlayer:   func() {},
+		stopLookup:   func() {},
+	}
+}
+
+func (a *app) applyDock() {
+	if a.showInDock.Peek() {
+		mygo.App.Dock.Show()
+	} else {
+		mygo.App.Dock.Hide()
 	}
 }
 
@@ -83,8 +99,14 @@ func (a *app) rememberPosition() {
 
 func (a *app) writeSettings() {
 	data, err := json.Marshal(preferences{
-		Desktop: a.desktop.Peek(), MenuBar: a.menuBar.Peek(), Online: a.online.Peek(),
-		ClickThrough: a.clickThrough.Peek(), SecondLine: a.secondLine.Peek(), FontSize: a.fontSize.Peek(), Position: a.position,
+		Desktop:      a.desktop.Peek(),
+		MenuBar:      a.menuBar.Peek(),
+		Online:       a.online.Peek(),
+		ShowInDock:   a.showInDock.Peek(),
+		ClickThrough: a.clickThrough.Peek(),
+		SecondLine:   a.secondLine.Peek(),
+		FontSize:     a.fontSize.Peek(),
+		Position:     a.position,
 	})
 	if err == nil {
 		err = os.MkdirAll(filepath.Dir(a.settingsPath), 0700)

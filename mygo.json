@@ -8,7 +8,6 @@
     "formats": [],
     "entitlements": "Moonrail.entitlements",
     "infoPlist": {
-      "LSUIElement": true,
       "NSAppleEventsUsageDescription": "Moonrail reads the current song and playback position in Music and Spotify to show synchronized lyrics."
     }
   }

@@ -14,13 +14,20 @@ import (
 
 const (
 	panelWidth  = 400
-	panelHeight = 616
+	panelHeight = 648
 	step        = 100 * time.Millisecond
 )
 
 func (a *app) togglePanel() {
 	if a.panel != nil {
 		a.panel.Close()
+		return
+	}
+	a.showPanel()
+}
+
+func (a *app) showPanel() {
+	if a.panel != nil {
 		return
 	}
 	a.panel = mygo.NewFlyout(mygo.FlyoutOptions{
@@ -154,6 +161,10 @@ func (a *app) settings() {
 	rule()
 	ui.Spacer()
 	setting("menubar.rectangle", "Menu bar lyrics", a.menuBar, a.save)
+	setting("dock.rectangle", "Show in Dock", a.showInDock, func() {
+		a.applyDock()
+		a.writeSettings()
+	})
 	setting("rectangle.on.rectangle", "Floating lyrics", a.desktop, a.save)
 	setting("text.alignleft", "Translation or next line", a.secondLine, a.save)
 	setting("cursorarrow", "Click through floating lyrics", a.clickThrough, func() {

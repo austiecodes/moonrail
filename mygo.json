@@ -1,0 +1,15 @@
+{
+  "name": "Moonrail",
+  "identifier": "dev.austiecodes.moonrail",
+  "version": "0.1.0",
+  "icon": "assets/AppIcon.png",
+  "out": "build",
+  "macos": {
+    "formats": [],
+    "entitlements": "Moonrail.entitlements",
+    "infoPlist": {
+      "LSUIElement": true,
+      "NSAppleEventsUsageDescription": "Moonrail reads the current song and playback position in Music and Spotify to show synchronized lyrics."
+    }
+  }
+}

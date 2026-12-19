@@ -1,0 +1,100 @@
+package main
+
+import (
+	"encoding/json"
+	"log"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+
+	"github.com/austiecodes/moonrail/internal/lyrics"
+)
+
+type preferences struct {
+	Desktop, MenuBar, Online bool
+	ClickThrough, SecondLine bool
+	FontSize                 int
+	Position                 *mygo.Point `json:",omitempty"`
+}
+
+func readPreferences(paths ...string) preferences {
+	defaults := preferences{Desktop: true, MenuBar: true, Online: true, SecondLine: true, FontSize: 28}
+	for _, path := range paths {
+		data, err := os.ReadFile(path)
+		if os.IsNotExist(err) {
+			continue
+		}
+		prefs := defaults
+		if err == nil {
+			err = json.Unmarshal(data, &prefs)
+		}
+		if err == nil {
+			return prefs
+		}
+		log.Print(err)
+		defaults.Online = false
+		break
+	}
+	return defaults
+}
+
+func newApp(config, music string) *app {
+	settingsPath := filepath.Join(config, name, "settings.json")
+	prefs := readPreferences(settingsPath, filepath.Join(config, "LyricsX Go", "settings.json"))
+	return &app{
+		settingsPath: settingsPath, position: prefs.Position,
+		library: lyrics.NewLibrary(filepath.Join(music, name), filepath.Join(music, "LyricsX")),
+		desktop: ui.NewSignal(prefs.Desktop), menuBar: ui.NewSignal(prefs.MenuBar), online: ui.NewSignal(prefs.Online),
+		clickThrough: ui.NewSignal(prefs.ClickThrough), secondLine: ui.NewSignal(prefs.SecondLine),
+		fontSize: ui.NewSignal(min(max(prefs.FontSize, minFont), maxFont)),
+		state:    ui.NewSignal(display{}), stopPlayer: func() {}, stopLookup: func() {},
+	}
+}
+
+func (a *app) save() {
+	a.writeSettings()
+	a.refresh()
+}
+
+func (a *app) rememberPosition() {
+	bounds := a.overlay.Bounds()
+	point := mygo.Point{X: bounds.X, Y: bounds.Y}
+	if a.position != nil && *a.position == point {
+		return
+	}
+	a.position = &point
+	if a.saveMove != nil {
+		a.saveMove.Stop()
+	}
+	pendingPosition := a.position
+	a.saveMove = time.AfterFunc(300*time.Millisecond, func() {
+		mygo.RunOnMain(func() {
+			if a.saveMove != nil && a.position == pendingPosition {
+				a.saveMove = nil
+				a.writeSettings()
+			}
+		})
+	})
+}
+
+func (a *app) writeSettings() {
+	data, err := json.Marshal(preferences{
+		Desktop: a.desktop.Peek(), MenuBar: a.menuBar.Peek(), Online: a.online.Peek(),
+		ClickThrough: a.clickThrough.Peek(), SecondLine: a.secondLine.Peek(), FontSize: a.fontSize.Peek(), Position: a.position,
+	})
+	if err == nil {
+		err = os.MkdirAll(filepath.Dir(a.settingsPath), 0700)
+	}
+	if err == nil {
+		err = os.WriteFile(a.settingsPath+".tmp", data, 0600)
+		if err == nil {
+			err = os.Rename(a.settingsPath+".tmp", a.settingsPath)
+		}
+	}
+	if err != nil {
+		log.Printf("Cannot save settings: %v", err)
+	}
+}

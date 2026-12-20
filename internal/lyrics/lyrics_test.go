@@ -1,10 +1,43 @@
 package lyrics
 
 import (
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 )
+
+func BenchmarkParse(b *testing.B) {
+	var input strings.Builder
+	for i := range 120 {
+		fmt.Fprintf(&input, "[%02d:%02d.00]The last train leaves the city\n", i/20, i%20*3)
+	}
+	data := input.String()
+	for b.Loop() {
+		if _, err := Parse(strings.NewReader(data)); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func TestTimestampFormats(t *testing.T) {
+	const input = "[0:1:2] [00:02.02] <0:1:200>First <note>\n" +
+		"[0:01.200][tr] One\n[0:2.020][tr:en] Two\n" +
+		"[1234:59:999]Last\n[00:60]Invalid\n[0:1.1234]Invalid\n"
+	sheet, err := Parse(strings.NewReader(input))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Line{
+		{At: 1200 * time.Millisecond, Text: "First <note>", Translation: "One"},
+		{At: 2020 * time.Millisecond, Text: "First <note>", Translation: "Two"},
+		{At: 1235*time.Minute - time.Millisecond, Text: "Last"},
+	}
+	if !slices.Equal(sheet.Lines, want) {
+		t.Errorf("lines = %+v, want %+v", sheet.Lines, want)
+	}
+}
 
 func TestLineSelection(t *testing.T) {
 	const lrc = "\uFEFF[ti:Title]\r\n[offset:+125]\r\n" +

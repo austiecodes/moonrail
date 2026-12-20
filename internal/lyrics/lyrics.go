@@ -2,6 +2,7 @@ package lyrics
 
 import (
 	"bufio"
+	"bytes"
 	"cmp"
 	"errors"
 	"io"
@@ -54,13 +55,26 @@ func (s Sheet) CueAt(position, duration time.Duration) Cue {
 }
 
 const maxSize = 4 << 20
+const timePattern = `[0-9]{1,4}:[0-5]?[0-9](?:[.:][0-9]{1,3})?`
 
 var (
-	stamp     = regexp.MustCompile(`^\[([0-9]{1,4}):([0-5]?[0-9])(?:[.:]([0-9]{1,3}))?\]`)
-	wordStamp = regexp.MustCompile(`<[0-9]{1,4}:[0-5]?[0-9](?:[.:][0-9]{1,3})?>`)
+	stamp     = regexp.MustCompile(`^\[` + timePattern + `\]`)
+	wordStamp = regexp.MustCompile(`<` + timePattern + `>`)
 	offsetTag = regexp.MustCompile(`(?i)^\[offset:\s*([+-]?[0-9]+)\]$`)
 	noLyrics  = errors.New("no timed lyrics found")
 )
+
+func timestamp(value string) time.Duration {
+	minutes, seconds, _ := strings.Cut(value, ":")
+	var ms int
+	if i := strings.IndexAny(seconds, ".:"); i >= 0 {
+		ms, _ = strconv.Atoi((seconds[i+1:] + "000")[:3])
+		seconds = seconds[:i]
+	}
+	m, _ := strconv.Atoi(minutes)
+	s, _ := strconv.Atoi(seconds)
+	return time.Duration((m*60+s)*1000+ms) * time.Millisecond
+}
 
 func Parse(r io.Reader) (Sheet, error) {
 	var sheet Sheet
@@ -68,42 +82,44 @@ func Parse(r io.Reader) (Sheet, error) {
 	scanner := bufio.NewScanner(reader)
 	scanner.Buffer(nil, maxSize)
 	byTime := make(map[time.Duration]int)
+	var times []time.Duration
 	for scanner.Scan() {
-		text := strings.TrimSpace(strings.TrimPrefix(scanner.Text(), "\uFEFF"))
-		if !utf8.ValidString(text) {
+		raw := bytes.TrimSpace(bytes.TrimPrefix(scanner.Bytes(), []byte("\uFEFF")))
+		if !utf8.Valid(raw) {
 			return Sheet{}, errors.New("lyrics must use UTF-8")
 		}
-		if match := offsetTag.FindStringSubmatch(text); match != nil {
-			if n, err := strconv.ParseInt(match[1], 10, 32); err == nil {
+		if match := offsetTag.FindSubmatch(raw); match != nil {
+			if n, err := strconv.ParseInt(string(match[1]), 10, 32); err == nil {
 				sheet.Offset = time.Duration(n) * time.Millisecond
 			}
 			continue
 		}
-		var times []time.Duration
-		for {
-			match := stamp.FindStringSubmatch(text)
+		times = times[:0]
+		for len(raw) > 0 && raw[0] == '[' {
+			match := stamp.Find(raw)
 			if match == nil {
 				break
 			}
-			minutes, _ := strconv.Atoi(match[1])
-			seconds, _ := strconv.Atoi(match[2])
-			ms, _ := strconv.Atoi((match[3] + "000")[:3])
-			times = append(times, time.Duration((minutes*60+seconds)*1000+ms)*time.Millisecond)
-			text = strings.TrimSpace(text[len(match[0]):])
+			times = append(times, timestamp(string(match[1:len(match)-1])))
+			raw = bytes.TrimSpace(raw[len(match):])
 		}
 		if len(times) == 0 {
 			continue
 		}
 		var translation bool
-		if tag, value, ok := strings.Cut(text, "]"); ok && strings.HasPrefix(tag, "[") {
+		if tag, value, ok := bytes.Cut(raw, []byte("]")); ok && bytes.HasPrefix(tag, []byte("[")) {
+			key := string(tag)
 			switch {
-			case tag == "[tr" || strings.HasPrefix(tag, "[tr:"):
-				text, translation = value, true
-			case tag == "[tt", tag == "[synchronized-timing", tag == "[rom", strings.HasPrefix(tag, "[rom:"):
+			case key == "[tr" || strings.HasPrefix(key, "[tr:"):
+				raw, translation = value, true
+			case key == "[tt", key == "[synchronized-timing", key == "[rom", strings.HasPrefix(key, "[rom:"):
 				continue
 			}
 		}
-		text = strings.TrimSpace(wordStamp.ReplaceAllString(text, ""))
+		if bytes.IndexByte(raw, '<') >= 0 {
+			raw = wordStamp.ReplaceAll(raw, nil)
+		}
+		text := string(bytes.TrimSpace(raw))
 		for _, at := range times {
 			i, found := byTime[at]
 			if !found {

@@ -24,6 +24,8 @@ type record struct {
 	Instrumental bool    `json:"instrumental"`
 }
 
+const defaultRetryAfter = time.Minute
+
 var noMatch = errors.New("No timed lyrics on LRCLIB. Open a local file.")
 
 func (lib *Library) lookup(ctx context.Context, track player.Track) (Document, error) {
@@ -105,7 +107,8 @@ func (lib *Library) query(ctx context.Context, endpoint string, q url.Values, re
 	case http.StatusTooManyRequests, http.StatusServiceUnavailable:
 		seconds, err := strconv.ParseInt(resp.Header.Get("Retry-After"), 10, 32)
 		if err != nil || seconds <= 0 {
-			seconds = 60
+			lib.retryAfter = time.Now().Add(defaultRetryAfter)
+			return limited
 		}
 		lib.retryAfter = time.Now().Add(time.Duration(seconds) * time.Second)
 		return limited
@@ -113,7 +116,7 @@ func (lib *Library) query(ctx context.Context, endpoint string, q url.Values, re
 	default:
 		return fmt.Errorf("LRCLIB returned HTTP %d", resp.StatusCode)
 	}
-	if err := json.UnmarshalRead(io.LimitReader(resp.Body, maxSize), result); err != nil {
+	if err := json.UnmarshalRead(io.LimitReader(resp.Body, maxDocumentSize), result); err != nil {
 		return errors.New("Invalid LRCLIB response")
 	}
 	return nil

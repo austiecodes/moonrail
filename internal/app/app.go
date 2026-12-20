@@ -18,6 +18,10 @@ import (
 
 const name = "Moonrail"
 
+const (
+	previewTail = 4 * time.Second
+)
+
 func Run(sampleLyrics string) error {
 	preview := flag.String("preview", "", "loop a local LRC or LRCX file without a player")
 	verbose := flag.Bool("verbose", false, "log player and lyrics status without track names")
@@ -95,9 +99,9 @@ type app struct {
 }
 
 type command struct {
-	player   string
-	action   player.Command
-	position time.Duration
+	playerName string
+	action     player.Command
+	position   time.Duration
 }
 
 func (a *app) control(action player.Command, position time.Duration) {
@@ -109,7 +113,7 @@ func (a *app) control(action player.Command, position time.Duration) {
 		return
 	}
 	select {
-	case a.commands <- command{a.track.Player, action, position}:
+	case a.commands <- command{playerName: a.track.Player, action: action, position: position}:
 	default:
 	}
 }
@@ -162,8 +166,8 @@ func (a *app) followPlayer() {
 			case <-ctx.Done():
 				return
 			case c := <-commands:
-				if ctx.Err() == nil && c.player == p.Player {
-					if err := player.Control(c.player, c.action, c.position); err != nil {
+				if ctx.Err() == nil && c.playerName == p.Player {
+					if err := player.Control(c.playerName, c.action, c.position); err != nil {
 						mygo.RunOnMain(func() {
 							if ctx.Err() == nil {
 								showError("Playback control failed", err)
@@ -268,9 +272,9 @@ func (a *app) useLyrics(doc lyrics.Document, preview bool) {
 	if preview {
 		a.stopPlayer()
 		a.preview = true
-		length := doc.Lines[len(doc.Lines)-1].At - doc.Offset + 4*time.Second
+		length := doc.Lines[len(doc.Lines)-1].At - doc.Offset + previewTail
 		a.track = player.Playback{
-			Track:  player.Track{Title: doc.Source, Duration: max(length, 4*time.Second)},
+			Track:  player.Track{Title: doc.Source, Duration: max(length, previewTail)},
 			Player: "Preview", Playing: true, Sampled: time.Now(),
 		}
 	}

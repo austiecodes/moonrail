@@ -69,7 +69,7 @@ func TestLineSelection(t *testing.T) {
 }
 
 func TestInvalidLyrics(t *testing.T) {
-	for _, input := range []string{"", "no timestamps", "[00:00.00]", "[00:01][tt]<0,0>", "[00:01]\xff", "[00:01]long\n" + strings.Repeat("x\n", maxSize/2)} {
+	for _, input := range []string{"", "no timestamps", "[00:00.00]", "[00:01][tt]<0,0>", "[00:01]\xff", "[00:01]long\n" + strings.Repeat("x\n", maxDocumentSize/2)} {
 		if _, err := Parse(strings.NewReader(input)); err == nil {
 			t.Errorf("accepted invalid input of size %d", len(input))
 		}

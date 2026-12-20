@@ -109,17 +109,19 @@ func (a *app) updateOverlay(d display, now time.Time) {
 }
 
 const (
-	minFont       = 18
-	maxFont       = 38
-	overlayHeight = 172
-	overlayIdle   = 30 * time.Second
+	minFont         = 18
+	maxFont         = 38
+	overlayHeight   = 172
+	overlayIdle     = 30 * time.Second
+	overlayMaxWidth = 880
+	overlayInset    = 32
 )
 
 func overlayBounds(area mygo.Rectangle) mygo.Rectangle {
-	width := max(1, min(880, area.Width-32))
+	width := max(1, min(overlayMaxWidth, area.Width-overlayInset))
 	height := min(overlayHeight, area.Height)
 	return mygo.Rectangle{
-		X: area.X + (area.Width-width)/2, Y: area.Y + max(0, area.Height-height-32),
+		X: area.X + (area.Width-width)/2, Y: area.Y + max(0, area.Height-height-overlayInset),
 		Width: width, Height: height,
 	}
 }

@@ -23,18 +23,18 @@ type menuGraphics struct {
 	newPool, drain, alloc, releaseImage objc.SEL
 	fromCGImage, setTemplate, setImage  objc.SEL
 
-	fontKey   objc.ID
-	line      func(objc.ID) uintptr
-	measure   func(uintptr, *float64, *float64, *float64) float64
-	draw      func(uintptr, uintptr)
-	release   func(uintptr)
-	rgb       func() uintptr
-	bitmap    func(uintptr, int, int, int, int, uintptr, uint32) uintptr
-	pixels    func(uintptr) *byte
-	snapshot  func(uintptr) uintptr
-	scale     func(uintptr, float64, float64)
-	position  func(uintptr, float64, float64)
-	initImage func(objc.ID, objc.SEL, uintptr, imageSize) objc.ID
+	fontKey  objc.ID
+	line     func(objc.ID) uintptr
+	measure  func(uintptr, *float64, *float64, *float64) float64
+	draw     func(uintptr, uintptr)
+	release  func(uintptr)
+	rgb      func() uintptr
+	bitmap   func(uintptr, int, int, int, int, uintptr, uint32) uintptr
+	pixels   func(uintptr) *byte
+	snapshot func(uintptr) uintptr
+	scale    func(uintptr, float64, float64)
+	position func(uintptr, float64, float64)
+	objcSend func(objc.ID, objc.SEL, uintptr, imageSize) objc.ID
 }
 
 func appKitValue(symbol string) objc.ID {
@@ -77,7 +77,7 @@ var menuAPI = sync.OnceValue(func() *menuGraphics {
 	bind(&g.snapshot, "CGBitmapContextCreateImage")
 	bind(&g.scale, "CGContextScaleCTM")
 	bind(&g.position, "CGContextSetTextPosition")
-	bind(&g.initImage, "objc_msgSend")
+	bind(&g.objcSend, "objc_msgSend")
 	return g
 })
 
@@ -167,7 +167,7 @@ func drawMenuText(text string, dst *image.RGBA) *image.RGBA {
 	var ascent, descent float64
 	length := g.measure(line, &ascent, &descent, nil)
 	width := max(menuTextWidth, int(math.Ceil(length))+2)
-	if width > 4096 {
+	if width > maxMenuStripWidth {
 		return nil
 	}
 	w, h := width*menuScale, menuHeight*menuScale
@@ -207,7 +207,7 @@ func (button statusButton) setImage(img *image.RGBA) bool {
 	}
 	defer g.release(snapshot)
 	size := imageSize{width: float64(w) / menuScale, height: float64(h) / menuScale}
-	ns := g.initImage(g.imageClass.Send(g.alloc), g.fromCGImage, snapshot, size)
+	ns := g.objcSend(g.imageClass.Send(g.alloc), g.fromCGImage, snapshot, size)
 	if ns == 0 {
 		return false
 	}

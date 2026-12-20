@@ -46,6 +46,7 @@ type target struct {
 
 func (t target) event(class, command string, spec, data objc.ID) (objc.ID, error) {
 	const waitForReply = 3
+	const appleEventTimeoutSeconds = 1.5
 	event := descriptor("appleEventWithEventClass:eventID:targetDescriptor:returnID:transactionID:",
 		code(class), code(command), t.address, int16(-1), int32(0))
 	if spec != 0 {
@@ -55,7 +56,7 @@ func (t target) event(class, command string, spec, data objc.ID) (objc.ID, error
 		send(event, "setParamDescriptor:forKeyword:", data, code("data"))
 	}
 	var failure objc.ID
-	reply := send(event, "sendEventWithOptions:timeout:error:", uintptr(waitForReply), 1.5, &failure)
+	reply := send(event, "sendEventWithOptions:timeout:error:", uintptr(waitForReply), appleEventTimeoutSeconds, &failure)
 	status := int32(send(send(reply, "paramDescriptorForKeyword:", code("errn")), "int32Value"))
 	if failure != 0 {
 		status = int32(send(failure, "code"))
@@ -116,7 +117,7 @@ func (t target) read() (Playback, error) {
 	}
 	length := seconds(duration)
 	if t.name == "Spotify" {
-		length /= 1000
+		length /= time.Second / time.Millisecond
 	}
 	return Playback{
 		Track:    Track{Title: title, Artist: stringValue(artist), Album: stringValue(album), Duration: length},

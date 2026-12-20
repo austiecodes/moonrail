@@ -54,8 +54,10 @@ func (s Sheet) CueAt(position, duration time.Duration) Cue {
 	return c
 }
 
-const maxSize = 4 << 20
-const timePattern = `[0-9]{1,4}:[0-5]?[0-9](?:[.:][0-9]{1,3})?`
+const (
+	maxDocumentSize = 4 << 20
+	timePattern     = `[0-9]{1,4}:[0-5]?[0-9](?:[.:][0-9]{1,3})?`
+)
 
 var (
 	stamp     = regexp.MustCompile(`^\[` + timePattern + `\]`)
@@ -73,14 +75,14 @@ func timestamp(value string) time.Duration {
 	}
 	m, _ := strconv.Atoi(minutes)
 	s, _ := strconv.Atoi(seconds)
-	return time.Duration((m*60+s)*1000+ms) * time.Millisecond
+	return time.Duration(m)*time.Minute + time.Duration(s)*time.Second + time.Duration(ms)*time.Millisecond
 }
 
 func Parse(r io.Reader) (Sheet, error) {
 	var sheet Sheet
-	reader := &io.LimitedReader{R: r, N: maxSize + 1}
+	reader := &io.LimitedReader{R: r, N: maxDocumentSize + 1}
 	scanner := bufio.NewScanner(reader)
-	scanner.Buffer(nil, maxSize)
+	scanner.Buffer(nil, maxDocumentSize)
 	byTime := make(map[time.Duration]int)
 	var times []time.Duration
 	for scanner.Scan() {

@@ -21,6 +21,8 @@ type preferences struct {
 	Position                 *mygo.Point `json:",omitempty"`
 }
 
+const saveMoveDelay = 300 * time.Millisecond
+
 func readPreferences(paths ...string) preferences {
 	defaults := preferences{Desktop: true, MenuBar: true, Online: true, ShowInDock: true, SecondLine: true, FontSize: 28}
 	for _, path := range paths {
@@ -86,7 +88,7 @@ func (a *app) rememberPosition(bounds mygo.Rectangle) {
 		a.saveMove.Stop()
 	}
 	pendingPosition := a.position
-	a.saveMove = time.AfterFunc(300*time.Millisecond, func() {
+	a.saveMove = time.AfterFunc(saveMoveDelay, func() {
 		mygo.RunOnMain(func() {
 			if a.saveMove != nil && a.position == pendingPosition {
 				a.saveMove = nil

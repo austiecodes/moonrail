@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"image"
+	"math"
 	"strings"
 	"testing"
 
@@ -86,13 +87,13 @@ func BenchmarkMenuScroll(b *testing.B) {
 		m := menuLyrics{button: statusButton(cell)}
 		m.strip = renderStrip("The river bends beneath the tracks, and morning finds us on the coast", nil)
 		overflow := m.strip.Rect.Dx() - menuTextWidth*menuScale
-		left := 0
+		left := 0.0
 		for b.Loop() {
 			if !m.button.setImage(m.viewport(left)) {
 				b.Error("cannot update the menu image")
 				return
 			}
-			left = (left + 1) % (overflow + 1)
+			left = math.Mod(left+0.5, float64(overflow)+1)
 		}
 		b.ReportMetric(float64(cap(m.strip.Pix)), "bytes/strip")
 	})

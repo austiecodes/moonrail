@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"math"
 	"os"
 	"path/filepath"
 	"testing"
@@ -295,12 +296,18 @@ func TestMenuScrolling(t *testing.T) {
 	}{
 		{0, 0, false}, {2 * time.Second, 120, false}, {3800 * time.Millisecond, 240, true},
 	} {
-		got, wait := scrollPosition(240, tc.elapsed, 4*time.Second)
-		if got != tc.offset || (wait == 0) != tc.stopped {
-			t.Errorf("scroll at %v = %d, %v", tc.elapsed, got, wait)
+		got, wait := scrollOffset(240, tc.elapsed, 4*time.Second)
+		if int(math.Round(got)) != tc.offset || (wait == 0) != tc.stopped {
+			t.Errorf("scroll at %v = %.2f, %v", tc.elapsed, got, wait)
 		}
 	}
-	if x, wait := scrollPosition(0, 0, time.Second); x != 0 || wait != 0 {
+	if time.Second/time.Duration(menuScrollFPS) != menuScrollFrame {
+		t.Fatalf("scroll FPS = %d, does not match %v", menuScrollFPS, menuScrollFrame)
+	}
+	if _, wait := scrollOffset(240, time.Second, 4*time.Second); wait > menuScrollFrame {
+		t.Errorf("scroll frame wait = %v, want no more than %v", wait, menuScrollFrame)
+	}
+	if x, wait := scrollOffset(0, 0, time.Second); x != 0 || wait != 0 {
 		t.Fatal("short lines should not scroll")
 	}
 	mygo.RunOnMain(func() {

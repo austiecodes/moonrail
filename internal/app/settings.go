@@ -76,8 +76,7 @@ func (a *app) save() {
 	a.refresh()
 }
 
-func (a *app) rememberPosition() {
-	bounds := a.overlay.Bounds()
+func (a *app) rememberPosition(bounds mygo.Rectangle) {
 	point := mygo.Point{X: bounds.X, Y: bounds.Y}
 	if a.position != nil && *a.position == point {
 		return

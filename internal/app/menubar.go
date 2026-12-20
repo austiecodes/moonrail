@@ -26,6 +26,7 @@ const (
 var menuLogo = logoTemplate.Image(menuHeight*menuScale, menuHeight*menuScale, nil)
 
 type menuLyrics struct {
+	button  statusButton
 	text    string
 	strip   *image.RGBA
 	visible *image.RGBA
@@ -39,9 +40,12 @@ type pngBuffer struct{ buf *png.EncoderBuffer }
 func (p *pngBuffer) Get() *png.EncoderBuffer    { return p.buf }
 func (p *pngBuffer) Put(buf *png.EncoderBuffer) { p.buf = buf }
 
-func renderStrip(text string) *image.RGBA {
+func renderStrip(text string, dst *image.RGBA) *image.RGBA {
 	if text == "" {
 		return nil
+	}
+	if img := drawMenuText(text, dst); img != nil {
+		return img
 	}
 	layout := ui.ShapeText(text, s.Of(s.FontSize(14), s.FontWeight(s.Medium), s.MaxLines(1)), 4096)
 	width := max(menuTextWidth, int(math.Ceil(float64(layout.Width)))+2)
@@ -101,6 +105,12 @@ func scrollPosition(overflow int, elapsed, length time.Duration) (int, time.Dura
 }
 
 func (m *menuLyrics) setIcon(tray *mygo.Tray, img *image.RGBA) error {
+	if m.button != 0 {
+		if m.button.setImage(img) {
+			return nil
+		}
+		m.button = 0
+	}
 	m.buffer.Reset()
 	encoder := png.Encoder{CompressionLevel: png.BestSpeed, BufferPool: &m.pool}
 	if err := encoder.Encode(&m.buffer, img); err != nil {
@@ -122,7 +132,7 @@ func (m *menuLyrics) update(tray *mygo.Tray, d frame, enabled bool) time.Duratio
 		tray.SetAccessibilityLabel(name + " · " + text)
 	}
 	if text != m.text {
-		m.text, m.strip, m.left = text, renderStrip(text), -1
+		m.text, m.strip, m.left = text, renderStrip(text, m.strip), -1
 	}
 	var left int
 	var wait time.Duration

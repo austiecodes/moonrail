@@ -22,6 +22,11 @@ func Run(sampleLyrics string) error {
 	preview := flag.String("preview", "", "loop a local LRC or LRCX file without a player")
 	verbose := flag.Bool("verbose", false, "log player and lyrics status without track names")
 	flag.Parse()
+	if _, set := os.LookupEnv("MYGO_GPU"); !set {
+		if err := os.Setenv("MYGO_GPU", "0"); err != nil {
+			return err
+		}
+	}
 	mygo.App.SetName(name)
 	config, err := os.UserConfigDir()
 	if err != nil {
@@ -38,6 +43,7 @@ func Run(sampleLyrics string) error {
 	a := newApp(config, filepath.Join(home, "Music"), sampleLyrics)
 	a.verbose = *verbose
 	a.applyDock()
+	mygo.App.OnWindowAllClosed(func() {})
 	mygo.App.WhenReady(func() {
 		a.ready()
 		mygo.App.OnActivate(func(bool) { a.showPanel() })
@@ -66,6 +72,7 @@ type app struct {
 	tray                     *mygo.Tray
 	menu                     menuLyrics
 	panel, overlay           *mygo.Window
+	overlayHiddenAt          time.Time
 	desktop, menuBar, online *ui.Signal[bool]
 	showInDock               *ui.Signal[bool]
 	clickThrough, secondLine *ui.Signal[bool]
@@ -85,7 +92,6 @@ type app struct {
 	state                    *ui.Signal[display]
 	timer                    *time.Timer
 	stopPlayer, stopLookup   context.CancelFunc
-	stopDisplays             func()
 }
 
 type command struct {
@@ -119,7 +125,6 @@ func (a *app) seek(line lyrics.Line) {
 func (a *app) close() {
 	a.stopPlayer()
 	a.stopLookup()
-	a.stopDisplays()
 	if a.saveMove != nil {
 		a.saveMove.Stop()
 		a.saveMove = nil

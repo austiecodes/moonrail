@@ -63,7 +63,7 @@ func TestPanelLayout(t *testing.T) {
 
 func TestMenuLogoStaysFixed(t *testing.T) {
 	mygo.RunOnMain(func() {
-		m := menuLyrics{strip: renderStrip("The river bends beneath the tracks, and morning finds us on the coast")}
+		m := menuLyrics{strip: renderStrip("The river bends beneath the tracks, and morning finds us on the coast", nil)}
 		before := bytes.Clone(m.viewport(0).Pix)
 		end := m.viewport(m.strip.Rect.Dx() - menuTextWidth*menuScale)
 		if bytes.Equal(before, end.Pix) {

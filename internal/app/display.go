@@ -61,7 +61,8 @@ func (a *app) refresh() {
 		a.timer.Stop()
 		a.timer = nil
 	}
-	d, next := a.frame(time.Now())
+	now := time.Now()
+	d, next := a.frame(now)
 	if wait := a.menu.update(a.tray, d, a.menuBar.Peek()); wait > 0 && (next == 0 || wait < next) {
 		next = wait
 	}
@@ -77,12 +78,32 @@ func (a *app) refresh() {
 		a.timer = timer
 	}
 	a.state.Set(d.display)
-	visible := a.desktop.Peek() && d.playing && d.line.Text != ""
-	if visible != a.overlay.IsVisible() {
-		if visible {
-			a.overlay.ShowInactive()
-		} else {
+	a.updateOverlay(d.display, now)
+}
+
+func (a *app) updateOverlay(d display, now time.Time) {
+	switch {
+	case !a.desktop.Peek():
+		if a.overlay != nil {
+			a.overlay.Destroy()
+		}
+	case !d.playing || d.line.Text == "":
+		if a.overlay == nil {
+			return
+		}
+		if a.overlayHiddenAt.IsZero() {
+			a.overlayHiddenAt = now
 			a.overlay.Hide()
+		} else if now.Sub(a.overlayHiddenAt) >= overlayIdle {
+			a.overlay.Destroy()
+		}
+	default:
+		a.overlayHiddenAt = time.Time{}
+		if a.overlay == nil {
+			a.createOverlay()
+		}
+		if !a.overlay.IsVisible() {
+			a.overlay.ShowInactive()
 		}
 	}
 }
@@ -91,6 +112,7 @@ const (
 	minFont       = 18
 	maxFont       = 38
 	overlayHeight = 172
+	overlayIdle   = 30 * time.Second
 )
 
 func overlayBounds(area mygo.Rectangle) mygo.Rectangle {
@@ -104,8 +126,12 @@ func overlayBounds(area mygo.Rectangle) mygo.Rectangle {
 
 func (a *app) resetPosition() {
 	area := mygo.Screen.DisplayNearestPoint(mygo.Screen.CursorScreenPoint()).WorkArea
-	a.overlay.SetBounds(overlayBounds(area))
-	a.rememberPosition()
+	r := overlayBounds(area)
+	if a.overlay != nil {
+		a.overlay.SetBounds(r)
+		r = a.overlay.Bounds()
+	}
+	a.rememberPosition(r)
 }
 
 func (a *app) preferredBounds() mygo.Rectangle {
@@ -127,6 +153,7 @@ func (a *app) ready() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	a.menu.button = findStatusButton()
 	if err := a.menu.setIcon(a.tray, menuLogo); err != nil {
 		log.Fatal(err)
 	}
@@ -139,16 +166,25 @@ func (a *app) ready() {
 			a.open(files[0], false)
 		}
 	})
+}
+
+func (a *app) createOverlay() {
 	r := a.preferredBounds()
-	a.overlay = mygo.NewWindow(mygo.WindowOptions{
+	w := mygo.NewWindow(mygo.WindowOptions{
 		Title: name, Width: r.Width, Height: r.Height, Position: &mygo.Point{X: r.X, Y: r.Y},
 		Panel: true, Hidden: true, Frameless: true, Transparent: true, DisableResize: true,
 		DisableShadow: true, DisableFocus: true, IgnoreMouseEvents: a.clickThrough.Peek(),
 		Content: ui.View(a.caption),
 	})
-	a.overlay.OnMove(a.rememberPosition)
-	a.stopDisplays = mygo.Screen.OnDisplaysChanged(func() {
-		a.overlay.SetBounds(a.preferredBounds())
+	a.overlay = w
+	w.OnMove(func() { a.rememberPosition(w.Bounds()) })
+	stopDisplays := mygo.Screen.OnDisplaysChanged(func() {
+		w.SetBounds(a.preferredBounds())
+	})
+	w.OnClosed(func() {
+		stopDisplays()
+		a.overlay = nil
+		a.overlayHiddenAt = time.Time{}
 	})
 }
 

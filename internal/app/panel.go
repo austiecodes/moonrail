@@ -31,7 +31,8 @@ func (a *app) showPanel() {
 		return
 	}
 	a.panel = mygo.NewFlyout(mygo.FlyoutOptions{
-		Tray: a.tray, Placement: mygo.PlacementBottom, Popover: true, Focusable: true,
+		Tray: a.tray, Placement: mygo.PlacementBottom, Gap: 4,
+		Focusable: true, Shadow: true, CornerRadius: 14,
 		Width: panelWidth, Height: panelHeight, Content: ui.View(a.controls),
 	})
 	a.panel.OnClosed(func() { a.panel = nil })
@@ -168,7 +169,9 @@ func (a *app) settings() {
 	setting("rectangle.on.rectangle", "Floating lyrics", a.desktop, a.save)
 	setting("text.alignleft", "Translation or next line", a.secondLine, a.save)
 	setting("cursorarrow", "Click through floating lyrics", a.clickThrough, func() {
-		a.overlay.SetIgnoreMouseEvents(a.clickThrough.Peek())
+		if a.overlay != nil {
+			a.overlay.SetIgnoreMouseEvents(a.clickThrough.Peek())
+		}
 		a.save()
 	})
 	a.textSize()
@@ -275,7 +278,9 @@ func (a *app) fullLyrics() {
 				})
 			})
 		}).Select(ui.NewSignal(time.Duration(-1))).Style(s.Grow(1), s.MinHeight(0)).OnActivate(a.seek)
-		ui.Watch(active.Get, func(index, previous int) { list.ScrollTo(max(0, index), s.Center, ui.Smooth) })
+		ui.Watch(active.Get, func(index, previous int) {
+			list.ScrollTo(max(0, index), s.Center, ui.Animation{Duration: 150 * time.Millisecond})
+		})
 		ui.Text("Double-click a line to jump to it.").Style(muted, s.TextAlign(s.Center), s.Padding(8, 0, 0))
 	}, func() {
 		ui.Spacer()

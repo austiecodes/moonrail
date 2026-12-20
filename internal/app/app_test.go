@@ -33,7 +33,9 @@ func testApp(t *testing.T) *app {
 	t.Cleanup(func() {
 		mygo.RunOnMain(func() {
 			a.close()
-			a.overlay.Destroy()
+			if a.overlay != nil {
+				a.overlay.Destroy()
+			}
 		})
 	})
 	return a
@@ -64,7 +66,7 @@ func TestPreviewControls(t *testing.T) {
 			}
 			tt.Frame()
 		}
-		if a.offset != step || a.overlay.IsVisible() || a.menuBar.Peek() {
+		if a.offset != step || a.overlay != nil || a.menuBar.Peek() {
 			t.Errorf("controls did not apply, offset = %v", a.offset)
 		}
 		if err := tt.Click("Reset timing"); err != nil || a.offset != 0 {
@@ -78,6 +80,83 @@ func TestPreviewControls(t *testing.T) {
 	if saved.Desktop || saved.MenuBar || !saved.Online {
 		t.Error("incorrect saved preferences")
 	}
+}
+
+func TestOverlayLifecycle(t *testing.T) {
+	a := testApp(t)
+	mygo.RunOnMain(func() {
+		a.refresh()
+		if a.overlay != nil {
+			t.Error("idle startup created a floating window")
+		}
+		tt := ui.NewTester(a.controls, panelWidth, panelHeight)
+		defer tt.Close()
+		tt.Frame()
+		for _, label := range []string{"Floating lyrics", "Preview", "Click through floating lyrics", "Recenter"} {
+			if err := tt.Click(label); err != nil {
+				t.Error(err)
+			}
+			tt.Frame()
+		}
+		if a.overlay != nil || a.position == nil || a.menu.text == "" {
+			t.Error("expected menu bar lyrics and a saved position without a floating window")
+			return
+		}
+		if err := tt.Click("Floating lyrics"); err != nil {
+			t.Error(err)
+		}
+		w := a.overlay
+		if w == nil || !w.IsVisible() || !w.IgnoresMouseEvents() || w.Bounds() != a.preferredBounds() {
+			t.Error("the floating window did not apply the saved preferences")
+			return
+		}
+		a.track.Playing = false
+		a.refresh()
+		if a.overlay != w || w.IsVisible() {
+			t.Error("pause should hide the floating window")
+		}
+		a.track.Playing = true
+		a.refresh()
+		if a.overlay != w || !w.IsVisible() {
+			t.Error("resume should reuse the floating window")
+		}
+		if err := tt.Click("Floating lyrics"); err != nil || !w.IsDestroyed() || a.overlay != nil {
+			t.Errorf("disabling floating lyrics did not release the window: %v", err)
+		}
+	})
+}
+
+func TestOverlayIdleTimeout(t *testing.T) {
+	a := testApp(t)
+	mygo.RunOnMain(func() {
+		a.demo()
+		w := a.overlay
+		d := a.state.Peek()
+		now := time.Now()
+		paused := d
+		paused.playing = false
+		a.updateOverlay(paused, now)
+		a.updateOverlay(d, now.Add(overlayIdle-time.Second))
+		if a.overlay != w || !w.IsVisible() {
+			t.Error("a short pause should keep the window")
+		}
+		gap := d
+		gap.line = lyrics.Line{}
+		now = now.Add(overlayIdle)
+		a.updateOverlay(gap, now)
+		a.updateOverlay(gap, now.Add(time.Second))
+		if w.IsDestroyed() || w.IsVisible() {
+			t.Error("a new gap should start a new idle period")
+		}
+		a.updateOverlay(gap, now.Add(overlayIdle))
+		if a.overlay != nil || !w.IsDestroyed() {
+			t.Error("the idle window was not released")
+		}
+		a.updateOverlay(d, now.Add(overlayIdle+time.Second))
+		if a.overlay == nil || !a.overlay.IsVisible() {
+			t.Error("the next line did not restore the window")
+		}
+	})
 }
 
 func TestTrackChange(t *testing.T) {
@@ -165,16 +244,19 @@ func TestDisplayPreferencesAndSeek(t *testing.T) {
 			t.Error("menu switch affected floating lyrics")
 		}
 		click("Menu bar lyrics")
+		a.overlay.SetPosition(125, 142)
+		a.rememberPosition(a.overlay.Bounds())
 		click("Floating lyrics")
-		if a.overlay.IsVisible() || a.menu.strip == nil {
+		if a.overlay != nil || a.menu.strip == nil {
 			t.Error("floating switch affected menu lyrics")
 		}
-		a.overlay.SetPosition(125, 142)
-		a.rememberPosition()
-		a.save()
 		b := readPreferences(a.settingsPath)
 		if b.Position == nil || b.Position.X != 125 || !b.ClickThrough || b.Online || b.FontSize != 30 {
 			t.Error("missing saved settings")
+		}
+		click("Floating lyrics")
+		if a.overlay == nil || a.overlay.Bounds().X != 125 || a.overlay.Bounds().Y != 142 {
+			t.Error("the floating window did not return to its saved position")
 		}
 	})
 }
@@ -223,7 +305,7 @@ func TestMenuScrolling(t *testing.T) {
 	}
 	mygo.RunOnMain(func() {
 		for _, text := range []string{"Sunrise", "日出之前，远处的那一列火车已经开走了"} {
-			img := renderStrip(text)
+			img := renderStrip(text, nil)
 			if img.Bounds().Dy() != menuHeight*menuScale || img.Bounds().Dx() < menuTextWidth*menuScale {
 				t.Error(img.Bounds())
 			}

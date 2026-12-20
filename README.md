@@ -28,6 +28,14 @@ Click the Moonrail icon in the Dock or the menu bar to open the controls.
 You can also click the track title or the current line in the menu bar.
 macOS sets the color of the menu bar icon to match the background.
 
+Moonrail uses software rendering by default to reduce memory use. If you
+keep **Full lyrics** open, Metal can reduce CPU use while the list scrolls.
+To try Metal, quit Moonrail and start the app with the following command.
+
+```sh
+MYGO_GPU=1 "build/darwin-$(go env GOARCH)/Moonrail.app/Contents/MacOS/Moonrail"
+```
+
 If you edit `assets/logo.svg` or `assets/AppIcon.svg`, run
 `rsvg-convert assets/AppIcon.svg -o assets/AppIcon.png` before you build
 the app. The menu bar uses `assets/logo-template.svg`.
@@ -53,6 +61,8 @@ CGO_ENABLED=0 go run . -preview testdata/preview.lrcx
   lyric. Drag the caption to move it. Use **Recenter** to put it at the
   bottom of the current display. Enable **Click through floating lyrics**
   to work in the window underneath. Disable it to drag again.
+  Moonrail releases the window when you turn off floating lyrics or
+  after the window stays hidden for 30 seconds.
 - **Full lyrics** follows the current line. Double-click a line to seek
   in the player or the preview. The player buttons in the header skip
   tracks and pause or resume playback.

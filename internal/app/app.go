@@ -129,6 +129,7 @@ func (a *app) seek(line lyrics.Line) {
 func (a *app) close() {
 	a.stopPlayer()
 	a.stopLookup()
+	player.Close()
 	if a.saveMove != nil {
 		a.saveMove.Stop()
 		a.saveMove = nil

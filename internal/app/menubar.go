@@ -21,8 +21,8 @@ const (
 	menuScale         = 2
 	menuLeading       = menuHeight + 4
 	menuTextWidth     = menuWidth - menuLeading
-	menuScrollFrame   = 25 * time.Millisecond
-	menuScrollFPS     = int(time.Second / menuScrollFrame)
+	menuScrollFPS     = 30
+	menuScrollFrame   = time.Second / menuScrollFPS
 	menuFadeWidth     = 8
 	maxMenuStripWidth = 4096
 )

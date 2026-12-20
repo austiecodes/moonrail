@@ -179,6 +179,11 @@ func Current() (Playback, error) {
 		}
 		return failure
 	})
+	if !current.Playing {
+		if netEase, netErr := netEaseCurrent(); netErr == nil && netEase.Title != "" && (current.Title == "" || netEase.Playing) {
+			return netEase, nil
+		}
+	}
 	return current, err
 }
 
@@ -200,12 +205,15 @@ func (t target) control(suite string, command Command, position time.Duration) e
 		spec := property(descriptor("nullDescriptor"), "pPos")
 		_, err = t.event("core", "setd", spec, descriptor("descriptorWithDouble:", position.Seconds()))
 	default:
-		return errors.New("unknown player command")
+		return errUnknownCommand
 	}
 	return err
 }
 
 func Control(name string, command Command, position time.Duration) error {
+	if name == netEaseName {
+		return netEaseControl(command, position)
+	}
 	return withPool(func() error {
 		for _, app := range players {
 			if app.name == name {

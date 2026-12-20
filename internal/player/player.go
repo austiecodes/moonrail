@@ -1,6 +1,13 @@
 package player
 
-import "time"
+import (
+	"errors"
+	"time"
+)
+
+var errUnknownCommand = errors.New("unknown player command")
+
+func Close() { closeNetEase() }
 
 type Track struct {
 	Title, Artist, Album string

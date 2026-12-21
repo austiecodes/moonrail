@@ -21,6 +21,7 @@ jobs:
           xcrun swift --version
       - run: go vet ./...
       - run: go test ./...
+      - run: swift test --package-path internal/player/mediaremote/swift
       - name: Build Moonrail
         run: |
           mygo_version=$(go list -m -f '{{.Version}}' github.com/egoist/mygo)

@@ -18,7 +18,6 @@
 
 static CFRunLoopRef _runLoop = NULL;
 static dispatch_queue_t _queue;
-static dispatch_block_t _debounce_block = NULL;
 static NSArray<NSString *> *_targetBundleIdentifiers = NULL;
 
 static void printOut(NSString *message) {
@@ -51,8 +50,7 @@ static NSString *serializeData(NSDictionary *data, NSString *notificationName) {
                   formatError(error)]);
         return nil;
     }
-    return [[NSString alloc] initWithData:serialized
-                                 encoding:NSUTF8StringEncoding];
+    return [[[NSString alloc] initWithData:serialized encoding:NSUTF8StringEncoding] autorelease];
 }
 
 static NSMutableDictionary * convertNowPlayingInformation(NSDictionary *information) {
@@ -148,32 +146,25 @@ static void printData(NSDictionary *data, NSString *notificationName) {
     }
 }
 
-// Centralized function to process track info.
-// It converts, filters, and prints the final JSON data.
-static void processNowPlayingInfo(NSDictionary *nowPlayingInfo, BOOL isPlaying, _MRNowPlayingClientProtobuf *client) {
-    if (nowPlayingInfo == nil || [nowPlayingInfo count] == 0) {
+static NSString *sourceIdentifier(_MRNowPlayingClientProtobuf *client) {
+    NSString *parent = client.parentApplicationBundleIdentifier;
+    return parent.length ? parent : client.bundleIdentifier;
+}
+
+static BOOL allowedSource(NSString *identifier) {
+    return !_targetBundleIdentifiers.count ||
+        (identifier.length && [_targetBundleIdentifiers containsObject:identifier]);
+}
+
+static void processNowPlayingInfo(NSDictionary *info, BOOL playing, NSString *identifier) {
+    id title = info[kMRMediaRemoteNowPlayingInfoTitle];
+    if (!allowedSource(identifier) || ![title isKindOfClass:[NSString class]] || ![title length]) {
         printData(nil, kMRMediaRemoteNowPlayingInfoDidChangeNotification);
         return;
     }
-    id title = nowPlayingInfo[kMRMediaRemoteNowPlayingInfoTitle];
-    if (title == nil || title == [NSNull null] || ([title isKindOfClass:[NSString class]] && [(NSString *)title length] == 0)) {
-        printData(nil, kMRMediaRemoteNowPlayingInfoDidChangeNotification);
-        return;
-    }
-
-    NSString *clientBundleIdentifier = client.bundleIdentifier;
-    NSString *parentApplicationBundleIdentifier = client.parentApplicationBundleIdentifier;
-
-    if (parentApplicationBundleIdentifier) {
-        clientBundleIdentifier = parentApplicationBundleIdentifier;
-    }
-
-    if (clientBundleIdentifier && _targetBundleIdentifiers.count > 0 && ![_targetBundleIdentifiers containsObject:clientBundleIdentifier]) {
-        return;
-    }
-
-    NSMutableDictionary *data = convertNowPlayingInformation(nowPlayingInfo);
-    [data setObject:@(isPlaying) forKey:(NSString *)kIsPlaying];
+    NSMutableDictionary *data = convertNowPlayingInformation(info);
+    data[kIsPlaying] = @(playing);
+    data[kBundleIdentifier] = identifier;
     printData(data, kMRMediaRemoteNowPlayingInfoDidChangeNotification);
 }
 
@@ -186,30 +177,31 @@ static void processPlaybackState(id playbackState) {
 
 }
 
-// Fetches all necessary information (track info, playing state, PID)
-// and passes it to the processing function.
 static void fetchAndProcess(void (^completion)(void)) {
-    MRMediaRemoteGetNowPlayingInfo(_queue, ^(CFDictionaryRef information) {
-        if (information == NULL) {
+    MRMediaRemoteGetNowPlayingClient(_queue, ^(_MRNowPlayingClientProtobuf *before) {
+        NSString *identifier = sourceIdentifier(before);
+        if (!allowedSource(identifier)) {
             printData(nil, kMRMediaRemoteNowPlayingInfoDidChangeNotification);
-            if (completion) {
-                completion();
-            }
+            if (completion) completion();
             return;
         }
-        NSDictionary *infoDict = [(__bridge NSDictionary *)information copy];
-        MRMediaRemoteGetNowPlayingClient(_queue, ^(_MRNowPlayingClientProtobuf * _Nullable client) {
+        MRMediaRemoteGetNowPlayingInfo(_queue, ^(CFDictionaryRef information) {
+            NSDictionary *info = (__bridge NSDictionary *)information;
             MRMediaRemoteGetNowPlayingApplicationIsPlaying(_queue, ^(Boolean isPlaying) {
-                processNowPlayingInfo(infoDict, isPlaying, client);
-                if (completion) {
-                    completion();
-                }
+                MRMediaRemoteGetNowPlayingClient(_queue, ^(_MRNowPlayingClientProtobuf *after) {
+                    NSString *current = sourceIdentifier(after);
+                    if (_targetBundleIdentifiers.count && ![identifier isEqualToString:current]) {
+                        printData(nil, kMRMediaRemoteNowPlayingInfoDidChangeNotification);
+                    } else {
+                        processNowPlayingInfo(info, isPlaying, current);
+                    }
+                    if (completion) completion();
+                });
             });
         });
     });
 }
 
-// C function implementations to be called from Perl
 void bootstrap(void) {
     _queue = dispatch_queue_create("mediaremote-adapter", DISPATCH_QUEUE_SERIAL);
 
@@ -217,7 +209,7 @@ void bootstrap(void) {
     // This is set by the Perl script based on the `--id` command-line argument.
     const char *bundleIdEnv = getenv("MEDIAREMOTEADAPTER_bundle_identifier");
     if (bundleIdEnv != NULL) {
-        _targetBundleIdentifiers = [[NSString stringWithUTF8String:bundleIdEnv] componentsSeparatedByString:@"|"];
+        _targetBundleIdentifiers = [[[NSString stringWithUTF8String:bundleIdEnv] componentsSeparatedByString:@"|"] copy];
     }
 }
 
@@ -226,62 +218,57 @@ void loop(void) {
 
     MRMediaRemoteRegisterForNowPlayingNotifications(_queue);
 
-    // --- Initial Fetch ---
-    // Fetch the current state immediately when the loop starts, so we don't
-    // have to wait for a media change event.
-    // We schedule this on our serial queue to ensure the run loop is active.
     dispatch_async(_queue, ^{
         fetchAndProcess(nil);
     });
 
-    [[NSNotificationCenter defaultCenter]
-     addObserverForName:(NSString *)kMRMediaRemoteNowPlayingInfoDidChangeNotification
-     object:nil
-     queue:nil
-     usingBlock:^(NSNotification * _Nonnull notification) {
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.1 * NSEC_PER_SEC)), _queue, ^{
-            fetchAndProcess(nil);
-        });
-    }];
-
-    [[NSNotificationCenter defaultCenter]
-     addObserverForName:kMRMediaRemoteNowPlayingApplicationPlaybackStateDidChangeNotification
-     object:nil
-     queue:nil
-     usingBlock:^(NSNotification * _Nonnull notification) {
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.1 * NSEC_PER_SEC)), _queue, ^{
-            processPlaybackState(notification.userInfo[@"kMRMediaRemotePlaybackStateUserInfoKey"]);
-        });
-    }];
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    NSArray *events = @[kMRMediaRemoteNowPlayingInfoDidChangeNotification,
+                        kMRMediaRemoteNowPlayingApplicationDidChangeNotification,
+                        kMRMediaRemoteNowPlayingApplicationPlaybackStateDidChangeNotification];
+    for (NSString *event in events) {
+        [center addObserverForName:event object:nil queue:nil usingBlock:^(NSNotification *note) {
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 10), _queue, ^{
+                if (!_targetBundleIdentifiers.count &&
+                    [note.name isEqualToString:kMRMediaRemoteNowPlayingApplicationPlaybackStateDidChangeNotification]) {
+                    processPlaybackState(note.userInfo[@"kMRMediaRemotePlaybackStateUserInfoKey"]);
+                } else {
+                    fetchAndProcess(nil);
+                }
+            });
+        }];
+    }
 
     CFRunLoopRun();
 }
 
-
-
-void play(void) {
-    MRMediaRemoteSendCommand(kMRPlay, nil);
+static void controlAllowedSource(void (^send)(void)) {
+    if (!_targetBundleIdentifiers.count) {
+        send();
+        return;
+    }
+    dispatch_semaphore_t done = dispatch_semaphore_create(0);
+    MRMediaRemoteGetNowPlayingClient(_queue, ^(_MRNowPlayingClientProtobuf *client) {
+        if (allowedSource(sourceIdentifier(client))) send();
+        dispatch_semaphore_signal(done);
+    });
+    if (dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC)) == 0) {
+        dispatch_release(done);
+    }
 }
 
-void pause_command(void) {
-    MRMediaRemoteSendCommand(kMRPause, nil);
+static void sendCommand(MRCommand command) {
+    controlAllowedSource(^{
+        MRMediaRemoteSendCommand(command, nil);
+    });
 }
 
-void toggle_play_pause(void) {
-    MRMediaRemoteSendCommand(kMRTogglePlayPause, nil);
-}
-
-void next_track(void) {
-    MRMediaRemoteSendCommand(kMRNextTrack, nil);
-}
-
-void previous_track(void) {
-    MRMediaRemoteSendCommand(kMRPreviousTrack, nil);
-}
-
-void stop_command(void) {
-    MRMediaRemoteSendCommand(kMRStop, nil);
-}
+void play(void) { sendCommand(kMRPlay); }
+void pause_command(void) { sendCommand(kMRPause); }
+void toggle_play_pause(void) { sendCommand(kMRTogglePlayPause); }
+void next_track(void) { sendCommand(kMRNextTrack); }
+void previous_track(void) { sendCommand(kMRPreviousTrack); }
+void stop_command(void) { sendCommand(kMRStop); }
 
 void update_player_state(void) {
     dispatch_semaphore_t semaphore = dispatch_semaphore_create(0);
@@ -302,5 +289,7 @@ void set_time_from_env(void) {
     }
 
     double time = atof(timeStr);
-    MRMediaRemoteSetElapsedTime(time);
+    controlAllowedSource(^{
+        MRMediaRemoteSetElapsedTime(time);
+    });
 }

@@ -6,7 +6,7 @@ let package = Package(
     platforms: [.macOS(.v13)],
     products: [.library(name: "Mediaremote", type: .dynamic, targets: ["Mediaremote"])],
     dependencies: [
-        .package(path: "Vendor/mediaremote-adapter"),
+        .package(path: "mediaremote-adapter"),
     ],
     targets: [
         .target(
@@ -15,6 +15,7 @@ let package = Package(
                 .product(name: "MediaRemoteAdapter", package: "mediaremote-adapter"),
             ]
         ),
+        .testTarget(name: "MediaremoteTests", dependencies: ["Mediaremote"]),
     ],
     swiftLanguageModes: [.v5]
 )

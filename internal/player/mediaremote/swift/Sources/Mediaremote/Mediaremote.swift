@@ -11,13 +11,18 @@ final class NativePlayer: Player {
     private let controller: MediaController
     private let lock = NSLock()
     private var latest: Playback?
-    private var updateInFlight = false
     private var closed = false
 
     init() {
         controller = MediaController(bundleIdentifiers: [netEaseBundleID])
         controller.onTrackInfoReceived = { [weak self] info, _ in
             self?.receive(info)
+        }
+        controller.onListenerTerminated = { [weak self] in
+            self?.receive(nil)
+        }
+        controller.onDecodingError = { [weak self] _, _ in
+            self?.receive(nil)
         }
         controller.startListening()
     }
@@ -30,33 +35,12 @@ final class NativePlayer: Player {
     }
 
     func current() async throws -> Playback {
-        lock.lock()
-        if closed {
-            lock.unlock()
-            throw NativeError.closed
-        }
-        let latest = latest
-        lock.unlock()
-        if let playback = snapshot(latest) {
-            return playback
-        }
-
-        lock.lock()
-        let shouldUpdate = !updateInFlight && !closed
-        if shouldUpdate {
-            updateInFlight = true
-        }
-        lock.unlock()
-        if shouldUpdate {
-            controller.updatePlayerState(userInfo: ["request": "current"])
-        }
-        for _ in 0..<15 {
-            try await Task.sleep(nanoseconds: 100_000_000)
-            if let playback = snapshot() {
-                return playback
+        try lock.withLock {
+            if closed {
+                throw NativeError.closed
             }
+            return snapshot()
         }
-        return emptyPlayback()
     }
 
     func control(command: Command, position: Duration) throws {
@@ -79,28 +63,21 @@ final class NativePlayer: Player {
     }
 
     private func receive(_ info: TrackInfo?) {
-        let playback = info.map(makePlayback) ?? emptyPlayback()
-        lock.lock()
-        updateInFlight = false
-        if closed {
-            lock.unlock()
-            return
+        lock.withLock {
+            if !closed {
+                latest = Self.acceptedPlayback(info)
+            }
         }
-        latest = playback
-        lock.unlock()
     }
 
-    private func snapshot(_ playback: Playback? = nil) -> Playback? {
-        lock.lock()
-        guard var playback = playback ?? latest else {
-            lock.unlock()
-            return nil
+    private func snapshot() -> Playback {
+        guard var playback = latest else {
+            return emptyPlayback()
         }
-        lock.unlock()
 
         let now = Date()
         if playback.playing {
-            playback.position += .seconds(now.timeIntervalSince(playback.sampled))
+            playback.position += .seconds(max(0, now.timeIntervalSince(playback.sampled)))
             if playback.duration > .zero {
                 playback.position = min(playback.position, playback.duration)
             }
@@ -109,15 +86,19 @@ final class NativePlayer: Player {
         return playback
     }
 
-    private func makePlayback(_ info: TrackInfo) -> Playback {
-        let now = Date()
+    static func acceptedPlayback(_ info: TrackInfo?) -> Playback? {
+        guard let info, info.bundleIdentifier == netEaseBundleID,
+              let title = info.title, !title.isEmpty else {
+            return nil
+        }
+        let sampled = info.timestampEpochMicros.map { Date(timeIntervalSince1970: $0 / 1_000_000) } ?? Date()
         return Playback(
-            title: info.title ?? "",
+            title: title,
             artist: info.artist ?? "",
             album: info.album ?? "",
             duration: .seconds(info.durationMicros.map { $0 / 1_000_000 } ?? 0),
             position: .seconds(info.elapsedTimeMicros.map { $0 / 1_000_000 } ?? 0),
-            sampled: now,
+            sampled: sampled,
             playing: info.isPlaying ?? false
         )
     }

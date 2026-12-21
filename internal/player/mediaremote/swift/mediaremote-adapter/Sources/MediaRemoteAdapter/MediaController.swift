@@ -25,11 +25,11 @@ public final class MediaController {
     }
 
     private var perlScriptPath: String? {
-        guard let path = Bundle.module.path(forResource: "run", ofType: "pl") else {
-            assertionFailure("run.pl script not found in bundle resources.")
-            return nil
+        if Bundle.main.bundleURL.pathExtension == "app" {
+            return Bundle.main.url(forResource: "run", withExtension: "pl",
+                                   subdirectory: "MediaRemoteAdapter_MediaRemoteAdapter.bundle")?.path
         }
-        return path
+        return Bundle.module.path(forResource: "run", ofType: "pl")
     }
 
     private var libraryPath: String? {
@@ -49,6 +49,14 @@ public final class MediaController {
         return path
     }
 
+    private func processArguments(script: String, library: String, command: [String]) -> [String] {
+        var arguments = [script]
+        if !bundleIdentifiers.isEmpty {
+            arguments += ["--id", bundleIdentifiers.joined(separator: "|")]
+        }
+        return arguments + [library] + command
+    }
+
     @discardableResult
     private func runPerlCommand(arguments: [String]) -> (output: String?, error: String?, terminationStatus: Int32) {
         guard let scriptPath = perlScriptPath else {
@@ -60,7 +68,7 @@ public final class MediaController {
 
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
-        process.arguments = [scriptPath, libraryPath] + arguments
+        process.arguments = processArguments(script: scriptPath, library: libraryPath, command: arguments)
 
         let outputPipe = Pipe()
         process.standardOutput = outputPipe
@@ -143,13 +151,7 @@ public final class MediaController {
         listeningProcess = Process()
         listeningProcess?.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
 
-        var arguments = [scriptPath]
-        if !bundleIdentifiers.isEmpty {
-            arguments.append("--id")
-            arguments.append(bundleIdentifiers.joined(separator: "|"))
-        }
-        arguments.append(contentsOf: [libraryPath, "loop"])
-        listeningProcess?.arguments = arguments
+        listeningProcess?.arguments = processArguments(script: scriptPath, library: libraryPath, command: ["loop"])
 
         let outputPipe = Pipe()
         listeningProcess?.standardOutput = outputPipe

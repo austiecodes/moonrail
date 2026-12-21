@@ -8,8 +8,7 @@ public struct TrackInfo: Codable {
     public let isPlaying: Bool?
     public let durationMicros: Double?
     public let elapsedTimeMicros: Double?
-//    public let applicationName: String?
-//    public let bundleIdentifier: String?
+    public let bundleIdentifier: String?
     public let artworkDataBase64: String?
     public let artworkMimeType: String?
     public let timestampEpochMicros: Double?
@@ -35,8 +34,7 @@ public struct TrackInfo: Codable {
         case isPlaying
         case durationMicros
         case elapsedTimeMicros
-//        case applicationName
-//        case bundleIdentifier
+        case bundleIdentifier
         case artworkDataBase64
         case artworkMimeType
         case timestampEpochMicros
@@ -50,8 +48,7 @@ public struct TrackInfo: Codable {
         self.album = try container.decodeIfPresent(String.self, forKey: .album)
         self.durationMicros = try container.decodeIfPresent(Double.self, forKey: .durationMicros)
         self.elapsedTimeMicros = try container.decodeIfPresent(Double.self, forKey: .elapsedTimeMicros)
-//        self.applicationName = try container.decodeIfPresent(String.self, forKey: .applicationName)
-//        self.bundleIdentifier = try container.decodeIfPresent(String.self, forKey: .bundleIdentifier)
+        self.bundleIdentifier = try container.decodeIfPresent(String.self, forKey: .bundleIdentifier)
         self.artworkDataBase64 = try container.decodeIfPresent(String.self, forKey: .artworkDataBase64)
         self.artworkMimeType = try container.decodeIfPresent(String.self, forKey: .artworkMimeType)
         self.timestampEpochMicros = try container.decodeIfPresent(Double.self, forKey: .timestampEpochMicros)

@@ -9,14 +9,23 @@ jobs:
     runs-on: macos-15
     env:
       CGO_ENABLED: "0"
+      DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
+      - name: Show the Apple toolchain
+        run: |
+          xcodebuild -version
+          xcrun swift --version
       - run: go vet ./...
       - run: go test ./...
-      - run: go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.14 build -skip-dmg
+      - name: Build Moonrail
+        run: |
+          mygo_version=$(go list -m -f '{{.Version}}' github.com/egoist/mygo)
+          echo "Building with github.com/egoist/mygo@$mygo_version"
+          go run "github.com/egoist/mygo/cmd/mygo@$mygo_version" build -skip-dmg
       - run: ditto -c -k --keepParent "build/darwin-$(go env GOARCH)/Moonrail.app" Moonrail.zip
       - uses: actions/upload-artifact@v4
         with:

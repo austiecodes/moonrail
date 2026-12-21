@@ -11,13 +11,16 @@ web view, or additional runtime.
 
 ## Build and run
 
-Use Go 1.27.4 on macOS. Run these commands from the repository root.
+Use Go 1.27.4 and Swift 6.2 or later on macOS. CI uses Xcode 26.2.
+The MyGo CLI and library share the version in `go.mod`.
+Run these commands from the repository root.
 
 ```sh
 export CGO_ENABLED=0
 go test ./...
 go vet ./...
-go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.14 build -skip-dmg
+mygo_version=$(go list -m -f '{{.Version}}' github.com/egoist/mygo)
+go run "github.com/egoist/mygo/cmd/mygo@$mygo_version" build -skip-dmg
 open "build/darwin-$(go env GOARCH)/Moonrail.app"
 ```
 

@@ -25,7 +25,11 @@ const (
 func Run(sampleLyrics string) error {
 	preview := flag.String("preview", "", "loop a local LRC or LRCX file without a player")
 	verbose := flag.Bool("verbose", false, "log player and lyrics status without track names")
+	checkRooms := flag.Bool("sonos-check", false, "check Sonos discovery and read room status without changing playback")
 	flag.Parse()
+	if *checkRooms {
+		return checkSonos()
+	}
 	if _, set := os.LookupEnv("MYGO_GPU"); !set {
 		if err := os.Setenv("MYGO_GPU", "0"); err != nil {
 			return err
@@ -97,12 +101,15 @@ type app struct {
 	state                    *ui.Signal[display]
 	timer                    *time.Timer
 	stopPlayer, stopLookup   context.CancelFunc
+	speakers                 speakers
 }
 
 type command struct {
 	playerName string
 	action     player.Command
 	position   time.Duration
+	volume     *int
+	mute       *bool
 }
 
 func (a *app) control(action player.Command, position time.Duration) {
@@ -128,6 +135,7 @@ func (a *app) seek(line lyrics.Line) {
 }
 
 func (a *app) close() {
+	a.speakers.stopScan()
 	a.stopPlayer()
 	a.stopLookup()
 	player.Close()
@@ -144,6 +152,7 @@ func (a *app) close() {
 }
 
 func (a *app) followPlayer() {
+	a.speakers.pending = nil
 	a.stopPlayer()
 	a.stopLookup()
 	a.preview, a.manual = false, false
@@ -152,8 +161,13 @@ func (a *app) followPlayer() {
 	a.refresh()
 	ctx, cancel := context.WithCancel(context.Background())
 	a.stopPlayer = cancel
-	commands := make(chan command, 1)
+	commands := make(chan command, 8)
 	a.commands = commands
+	if room := a.speakers.room.Peek(); room.ID != "" {
+		a.speakers.ready.Set(false)
+		go a.followRoom(ctx, room, commands)
+		return
+	}
 	go func() {
 		ticker := time.NewTicker(time.Second)
 		defer ticker.Stop()
@@ -273,6 +287,7 @@ func (a *app) useLyrics(doc lyrics.Document, preview bool) {
 	a.stopLookup()
 	if preview {
 		a.stopPlayer()
+		a.speakers.ready.Set(false)
 		a.preview = true
 		length := doc.Lines[len(doc.Lines)-1].At - doc.Offset + previewTail
 		a.track = player.Playback{

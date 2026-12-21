@@ -131,7 +131,10 @@ func clock(t time.Duration) string {
 
 func (d display) subtitle() string {
 	if d.title == "" {
-		return "Play a song in Music or Spotify."
+		if d.player != "" {
+			return d.player
+		}
+		return "Play music on this Mac or select a Sonos room."
 	}
 	if d.preview {
 		return name + " · Local preview"

@@ -43,9 +43,11 @@ func (a *app) controls() {
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(16), s.Gap(12)).Children(func() {
 		a.header()
 		a.nowPlaying()
-		ui.Segmented(tab, "Display", "Full lyrics").FillEqually().Label("View").Style(s.Background(s.Palette.Surface), s.BorderWidth(0), s.Radius(9), s.Padding(3))
+		ui.Segmented(tab, "Display", "Full lyrics", "Sonos").FillEqually().Label("View").Style(s.Background(s.Palette.Surface), s.BorderWidth(0), s.Radius(9), s.Padding(3))
 		ui.Column().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
-			ui.Show(func() bool { return tab.Get() == 0 }, a.settings, a.fullLyrics)
+			ui.Show(func() bool { return tab.Get() == 0 }, a.settings)
+			ui.Show(func() bool { return tab.Get() == 1 }, a.fullLyrics)
+			ui.Show(func() bool { return tab.Get() == 2 }, a.sonosPanel)
 		})
 		rule()
 		a.footer()

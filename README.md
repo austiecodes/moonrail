@@ -2,12 +2,13 @@
 
 <img src="assets/AppIcon.png" width="104" alt="Moonrail">
 
-Moonrail shows synchronized lyrics for Music and Spotify on macOS 13 or later.
+Moonrail shows synchronized lyrics for Music, Spotify, NetEase Cloud Music,
+and Sonos on macOS 13 or later.
 The macOS menu bar and floating window share one playback clock. The app
 uses [MyGo](https://github.com/egoist/mygo) for native views and
 [purego](https://github.com/ebitengine/purego) to call system frameworks.
-The bundle has one Go executable. It needs no Swift helper, AppleScript,
-web view, or additional runtime.
+The NetEase player uses a Swift module and the system Perl interpreter.
+The Sonos client runs in Go and talks to speakers on the local network.
 
 ## Build and run
 
@@ -27,6 +28,10 @@ open "build/darwin-$(go env GOARCH)/Moonrail.app"
 Use the app bundle for playback. It includes the Automation usage description.
 When macOS asks, allow Moonrail to control Music or Spotify. You can review the
 permission in **System Settings → Privacy & Security → Automation**.
+Moonrail follows only Music, Spotify, and NetEase Cloud Music on this Mac.
+It ignores browser playback and unknown media sources. Select a Sonos room
+separately to follow that room.
+
 Click the Moonrail icon in the Dock or the menu bar to open the controls.
 You can also click the track title or the current line in the menu bar.
 macOS sets the color of the menu bar icon to match the background.
@@ -42,6 +47,38 @@ MYGO_GPU=1 "build/darwin-$(go env GOARCH)/Moonrail.app/Contents/MacOS/Moonrail"
 If you edit `assets/logo.svg` or `assets/AppIcon.svg`, run
 `rsvg-convert assets/AppIcon.svg -o assets/AppIcon.png` before you build
 the app. The menu bar uses `assets/logo-template.svg`.
+
+## Control Sonos
+
+1. Connect the Mac and speakers to the same local network. Open **Sonos**
+   and click **Find rooms**. Allow local network access when macOS asks.
+2. If no rooms appear, check **System Settings → Privacy & Security → Local
+   Network** and click **Find rooms** again. You can also enter one speaker's
+   private IPv4 address. Click **Use IP** to show the field after discovery.
+3. Select a room to follow its current track. The header buttons control
+   playback. Use the speaker button and slider to mute or adjust that room.
+   Use the 15-second buttons or double-click a lyric to seek where supported.
+4. Select **This Mac** to follow local apps again. Moonrail starts in this
+   mode and only searches for speakers on request.
+
+Playback controls affect the entire Sonos group. Volume and mute apply to
+the selected room. Use the Sonos app to select music and manage groups.
+Selecting a room leaves Mac audio on its current output.
+
+Discovery uses SSDP. Control and playback data use local UPnP over HTTP
+on port 1400. These features require speakers that allow local UPnP
+control. No Sonos login is required. The lyrics search setting below also
+applies to Sonos tracks.
+
+To check discovery and read room status without changing playback, run
+the installed app with the following command. The report excludes room
+names, IP addresses, and song titles.
+
+```sh
+report=$(mktemp -t moonrail-sonos)
+open -n -W --stderr "$report" /Applications/Moonrail.app --args -sonos-check
+cat "$report"
+```
 
 ## Try both displays
 
@@ -107,7 +144,8 @@ the Moonrail file.
 ## Scope and credits
 
 Moonrail is a standalone Go app. It supports line synchronization with
-Music, Spotify, local files, and LRCLIB. The earlier Swift app is in the
+Music, Spotify, NetEase Cloud Music, Sonos, local files, and LRCLIB.
+The earlier Swift app is in the
 [LyricsX repository](https://github.com/austiecodes/LyricsX). Its word-level
 karaoke, additional providers and players, automatic translation, widgets,
 and login helper are outside the current scope of Moonrail.

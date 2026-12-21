@@ -21,7 +21,7 @@ func (a *app) header() {
 		})
 		ui.Show(func() bool {
 			d := a.state.Get()
-			return !d.preview && d.title != ""
+			return !d.preview && (d.title != "" || a.speakers.ready.Get())
 		}, func() {
 			ui.Row().Style(s.Align(s.Center), s.Gap(4)).Children(func() {
 				a.transport("Previous track", "backward.end.fill", player.Previous)
@@ -89,6 +89,9 @@ func (a *app) nowPlaying() {
 				return ""
 			}
 			if d.title == "" {
+				if a.speakers.room.Get().ID != "" {
+					return "Select music in the Sonos app."
+				}
 				return "Open an LRC file or try the preview."
 			}
 			return d.second

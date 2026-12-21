@@ -8,6 +8,7 @@
     "formats": [],
     "entitlements": "Moonrail.entitlements",
     "infoPlist": {
+      "NSLocalNetworkUsageDescription": "Moonrail finds and controls Sonos speakers on your local network.",
       "NSAppleEventsUsageDescription": "Moonrail reads the current song and playback position in Music and Spotify to show synchronized lyrics."
     }
   }

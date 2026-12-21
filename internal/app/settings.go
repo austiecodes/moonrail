@@ -49,6 +49,7 @@ func newApp(config, music, sampleLyrics string) *app {
 	settingsPath := filepath.Join(config, name, "settings.json")
 	prefs := readPreferences(settingsPath, filepath.Join(config, "LyricsX Go", "settings.json"))
 	return &app{
+		speakers:     newSpeakers(),
 		sampleLyrics: sampleLyrics,
 		settingsPath: settingsPath,
 		position:     prefs.Position,

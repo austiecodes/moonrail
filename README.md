@@ -53,8 +53,10 @@ player and network access, run the following command.
 CGO_ENABLED=0 go run . -preview testdata/preview.lrcx
 ```
 
-- **Menu bar lyrics** shows the current line. Long lines scroll within a
-  fixed width. Hover to read the entire line. When lyrics are missing, the
+- **Menu bar lyrics** shows the current line. Use **Lyrics width** in
+  **Display** to set the text area from 100 to 300 points. The default is
+  220 points, plus the fixed icon. Long lines scroll at up to 60 frames per
+  second. Hover to read the entire line. When lyrics are missing, the
   menu bar shows the song title. Turn the switch off to show only the
   Moonrail icon.
 - **Show in Dock** is on by default. Turn it off to hide Moonrail from

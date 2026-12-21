@@ -14,6 +14,16 @@ func (a *app) settings() {
 	rule()
 	ui.Spacer()
 	setting("menubar.rectangle", "Menu bar lyrics", a.menuBar, a.save)
+	ui.Row().Style(row, s.Height(28), s.Padding(0, 0, 0, 24)).Children(func() {
+		ui.Text("Lyrics width").Style(s.FontSize(13))
+		ui.StepSlider(a.menuWidth, minMenuWidth, maxMenuWidth, 1).Label("Menu bar lyrics width").
+			Disabled(func() bool { return !a.menuBar.Get() }).Style(s.Grow(1)).
+			OnChange(func() {
+				a.refresh()
+				a.scheduleSave()
+			})
+		ui.Text(func() string { return fmt.Sprintf("%.0f pt", a.menuWidth.Get()) }).Style(digits, s.Width(48), s.TextAlign(s.End))
+	})
 	setting("dock.rectangle", "Show in Dock", a.showInDock, func() {
 		a.applyDock()
 		a.writeSettings()

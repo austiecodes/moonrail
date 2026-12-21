@@ -312,8 +312,8 @@ func TestMenuScrolling(t *testing.T) {
 	}
 	mygo.RunOnMain(func() {
 		for _, text := range []string{"Sunrise", "日出之前，远处的那一列火车已经开走了"} {
-			img := renderStrip(text, nil)
-			if img.Bounds().Dy() != menuHeight*menuScale || img.Bounds().Dx() < menuTextWidth*menuScale {
+			img := renderStrip(text, nil, defaultMenuWidth)
+			if img.Bounds().Dy() != menuHeight*menuScale || img.Bounds().Dx() < defaultMenuWidth*menuScale {
 				t.Error(img.Bounds())
 			}
 			var ink, transparent bool

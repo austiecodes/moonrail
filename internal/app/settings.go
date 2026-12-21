@@ -18,13 +18,14 @@ type preferences struct {
 	ShowInDock               bool
 	ClickThrough, SecondLine bool
 	FontSize                 int
+	MenuBarWidth             int
 	Position                 *mygo.Point `json:",omitempty"`
 }
 
-const saveMoveDelay = 300 * time.Millisecond
+const saveDelay = 300 * time.Millisecond
 
 func readPreferences(paths ...string) preferences {
-	defaults := preferences{Desktop: true, MenuBar: true, Online: true, ShowInDock: true, SecondLine: true, FontSize: 28}
+	defaults := preferences{Desktop: true, MenuBar: true, Online: true, ShowInDock: true, SecondLine: true, FontSize: 28, MenuBarWidth: defaultMenuWidth}
 	for _, path := range paths {
 		data, err := os.ReadFile(path)
 		if os.IsNotExist(err) {
@@ -54,6 +55,7 @@ func newApp(config, music, sampleLyrics string) *app {
 		library:      lyrics.NewLibrary(filepath.Join(music, name), filepath.Join(music, "LyricsX")),
 		desktop:      ui.NewSignal(prefs.Desktop),
 		menuBar:      ui.NewSignal(prefs.MenuBar),
+		menuWidth:    ui.NewSignal(float64(min(maxMenuWidth, max(minMenuWidth, prefs.MenuBarWidth)))),
 		online:       ui.NewSignal(prefs.Online),
 		showInDock:   ui.NewSignal(prefs.ShowInDock),
 		clickThrough: ui.NewSignal(prefs.ClickThrough),
@@ -84,24 +86,30 @@ func (a *app) rememberPosition(bounds mygo.Rectangle) {
 		return
 	}
 	a.position = &point
-	if a.saveMove != nil {
-		a.saveMove.Stop()
+	a.scheduleSave()
+}
+
+func (a *app) scheduleSave() {
+	if a.saveTimer != nil {
+		a.saveTimer.Stop()
 	}
-	pendingPosition := a.position
-	a.saveMove = time.AfterFunc(saveMoveDelay, func() {
+	var timer *time.Timer
+	timer = time.AfterFunc(saveDelay, func() {
 		mygo.RunOnMain(func() {
-			if a.saveMove != nil && a.position == pendingPosition {
-				a.saveMove = nil
+			if a.saveTimer == timer {
+				a.saveTimer = nil
 				a.writeSettings()
 			}
 		})
 	})
+	a.saveTimer = timer
 }
 
 func (a *app) writeSettings() {
 	data, err := json.Marshal(preferences{
 		Desktop:      a.desktop.Peek(),
 		MenuBar:      a.menuBar.Peek(),
+		MenuBarWidth: int(a.menuWidth.Peek()),
 		Online:       a.online.Peek(),
 		ShowInDock:   a.showInDock.Peek(),
 		ClickThrough: a.clickThrough.Peek(),

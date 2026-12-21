@@ -16,12 +16,13 @@ import (
 )
 
 const (
-	menuWidth         = 184
+	minMenuWidth      = 100
+	maxMenuWidth      = 300
+	defaultMenuWidth  = 220
 	menuHeight        = 19
 	menuScale         = 2
 	menuLeading       = menuHeight + 4
-	menuTextWidth     = menuWidth - menuLeading
-	menuScrollFPS     = 30
+	menuScrollFPS     = 60
 	menuScrollFrame   = time.Second / menuScrollFPS
 	menuFadeWidth     = 8
 	maxMenuStripWidth = 4096
@@ -32,6 +33,7 @@ var menuLogo = logoTemplate.Image(menuHeight*menuScale, menuHeight*menuScale, ni
 type menuLyrics struct {
 	button  statusButton
 	text    string
+	width   int
 	strip   *image.RGBA
 	visible *image.RGBA
 	left    float64
@@ -44,15 +46,15 @@ type pngBuffer struct{ buf *png.EncoderBuffer }
 func (p *pngBuffer) Get() *png.EncoderBuffer    { return p.buf }
 func (p *pngBuffer) Put(buf *png.EncoderBuffer) { p.buf = buf }
 
-func renderStrip(text string, dst *image.RGBA) *image.RGBA {
+func renderStrip(text string, dst *image.RGBA, minWidth int) *image.RGBA {
 	if text == "" {
 		return nil
 	}
-	if img := drawMenuText(text, dst); img != nil {
+	if img := drawMenuText(text, dst, minWidth); img != nil {
 		return img
 	}
 	layout := ui.ShapeText(text, s.Of(s.FontSize(14), s.FontWeight(s.Medium), s.MaxLines(1)), maxMenuStripWidth)
-	width := max(menuTextWidth, int(math.Ceil(float64(layout.Width)))+2)
+	width := max(minWidth, int(math.Ceil(float64(layout.Width)))+2)
 	return ui.Render(func() {
 		ui.Current().Root().Style(s.Background(s.Transparent)).Draw(func(p *ui.Painter, r ui.Rect) {
 			p.Text(layout, (r.W-layout.Width)/2, (r.H-layout.Height)/2, s.Palette.Text)
@@ -64,9 +66,10 @@ func (m *menuLyrics) viewport(left float64) *image.RGBA {
 	if m.strip == nil {
 		return menuLogo
 	}
-	const start, end = menuLeading * menuScale, menuWidth * menuScale
+	const start = menuLeading * menuScale
+	end := start + m.width*menuScale
 	fade := menuFadeWidth * menuScale
-	if m.visible == nil {
+	if m.visible == nil || m.visible.Rect.Dx() != end {
 		m.visible = image.NewRGBA(image.Rect(0, 0, end, menuHeight*menuScale))
 		draw.Draw(m.visible, menuLogo.Bounds(), menuLogo, image.Point{}, draw.Src)
 	}
@@ -101,7 +104,7 @@ func (m *menuLyrics) viewport(left float64) *image.RGBA {
 			}
 		}
 	}
-	fadeRight := left+float64(menuTextWidth*menuScale) < float64(m.strip.Rect.Dx())
+	fadeRight := left+float64(m.width*menuScale) < float64(m.strip.Rect.Dx())
 	if left == 0 && !fadeRight {
 		return dst
 	}
@@ -134,8 +137,14 @@ func scrollOffset(overflow int, elapsed, length time.Duration) (float64, time.Du
 	if elapsed >= length-hold {
 		return float64(overflow), 0
 	}
-	fraction := float64(elapsed-hold) / float64(length-2*hold)
-	return float64(overflow) * fraction, max(menuScrollFrame, (length-2*hold)/time.Duration(overflow))
+	moving := elapsed - hold
+	duration := length - 2*hold
+	fraction := float64(moving) / float64(duration)
+	wait := duration - moving
+	if wait > menuScrollFrame {
+		wait = menuScrollFrame - moving%menuScrollFrame
+	}
+	return float64(overflow) * fraction, wait
 }
 
 func (m *menuLyrics) setIcon(tray *mygo.Tray, img *image.RGBA) error {
@@ -153,7 +162,7 @@ func (m *menuLyrics) setIcon(tray *mygo.Tray, img *image.RGBA) error {
 	return tray.SetIconSize(m.buffer.Bytes(), true, img.Rect.Dx()/menuScale, menuHeight)
 }
 
-func (m *menuLyrics) update(tray *mygo.Tray, d frame, enabled bool) time.Duration {
+func (m *menuLyrics) update(tray *mygo.Tray, d frame, enabled bool, width int) time.Duration {
 	var text string
 	if enabled {
 		text = cmp.Or(d.line.Text, d.title)
@@ -165,13 +174,14 @@ func (m *menuLyrics) update(tray *mygo.Tray, d frame, enabled bool) time.Duratio
 		tray.SetToolTip(text)
 		tray.SetAccessibilityLabel(name + " · " + text)
 	}
-	if text != m.text {
-		m.text, m.strip, m.left = text, renderStrip(text, m.strip), -1
+	if text != m.text || width != m.width {
+		m.width = width
+		m.text, m.strip, m.left = text, renderStrip(text, m.strip, width), -1
 	}
 	var left float64
 	var wait time.Duration
 	if m.strip != nil && d.line.Text != "" {
-		overflow := m.strip.Rect.Dx() - menuTextWidth*menuScale
+		overflow := m.strip.Rect.Dx() - m.width*menuScale
 		left, wait = scrollOffset(overflow, d.elapsed, d.length)
 		if !d.playing {
 			wait = 0

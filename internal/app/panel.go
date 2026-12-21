@@ -10,7 +10,7 @@ import (
 
 const (
 	panelWidth  = 400
-	panelHeight = 648
+	panelHeight = 672
 	step        = 100 * time.Millisecond
 )
 

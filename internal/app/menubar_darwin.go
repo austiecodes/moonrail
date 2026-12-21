@@ -141,7 +141,7 @@ func (g *menuGraphics) canvas(w, h int) (uintptr, []byte) {
 	return ctx, unsafe.Slice(g.pixels(ctx), w*h*4)
 }
 
-func drawMenuText(text string, dst *image.RGBA) *image.RGBA {
+func drawMenuText(text string, dst *image.RGBA, minWidth int) *image.RGBA {
 	g := menuAPI()
 	if g == nil {
 		return nil
@@ -166,7 +166,7 @@ func drawMenuText(text string, dst *image.RGBA) *image.RGBA {
 	defer g.release(line)
 	var ascent, descent float64
 	length := g.measure(line, &ascent, &descent, nil)
-	width := max(menuTextWidth, int(math.Ceil(length))+2)
+	width := max(minWidth, int(math.Ceil(length))+2)
 	if width > maxMenuStripWidth {
 		return nil
 	}

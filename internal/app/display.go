@@ -61,12 +61,12 @@ func (a *app) refresh() {
 	}
 	now := time.Now()
 	d, next := a.frame(now)
-	if wait := a.menu.update(a.tray, d, a.menuBar.Peek()); wait > 0 && (next == 0 || wait < next) {
+	if wait := a.menu.update(a.tray, d, a.menuBar.Peek(), int(a.menuWidth.Peek())); wait > 0 && (next == 0 || wait < next) {
 		next = wait
 	}
 	if next > 0 {
 		var timer *time.Timer
-		timer = time.AfterFunc(next, func() {
+		timer = time.AfterFunc(time.Until(now.Add(next)), func() {
 			mygo.RunOnMain(func() {
 				if a.timer == timer {
 					a.refresh()

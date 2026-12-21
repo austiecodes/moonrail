@@ -21,12 +21,12 @@ func TestNativeMenuImage(t *testing.T) {
 		defer send(pool, "drain")
 		cell := send(class("NSImageCell"), "new")
 		defer send(cell, "release")
-		m := menuLyrics{button: statusButton(cell)}
+		m := menuLyrics{width: defaultMenuWidth, button: statusButton(cell)}
 		for _, text := range []string{"", "Sunrise", "月台上的星光", "Café 🎵", "The river bends beneath the tracks"} {
 			width := menuHeight
 			if text != "" {
-				width = menuWidth
-				m.strip = drawMenuText(text, m.strip)
+				width = defaultMenuWidth + menuLeading
+				m.strip = drawMenuText(text, m.strip, defaultMenuWidth)
 				if m.strip == nil || m.strip.Rect.Dy() != menuHeight*menuScale {
 					t.Errorf("no bitmap for %q", text)
 					continue
@@ -55,14 +55,14 @@ func TestNativeMenuImage(t *testing.T) {
 
 func TestMenuStripReuse(t *testing.T) {
 	mygo.RunOnMain(func() {
-		first := renderStrip("The river bends beneath the tracks", nil)
-		small := renderStrip("Sunrise", first)
-		fresh := renderStrip("Sunrise", nil)
+		first := renderStrip("The river bends beneath the tracks", nil, defaultMenuWidth)
+		small := renderStrip("Sunrise", first, defaultMenuWidth)
+		fresh := renderStrip("Sunrise", nil, defaultMenuWidth)
 		if first != small || small.Rect != fresh.Rect || small.Stride != fresh.Stride || !bytes.Equal(small.Pix, fresh.Pix) {
 			t.Error("reused bitmap differs from a fresh one")
 		}
-		large := renderStrip(strings.Repeat("Night train ", 30), small)
-		short := renderStrip("Moon", large)
+		large := renderStrip(strings.Repeat("Night train ", 30), small, defaultMenuWidth)
+		short := renderStrip("Moon", large, defaultMenuWidth)
 		if cap(short.Pix) > 2*len(short.Pix) {
 			t.Error("a short line kept an oversized bitmap")
 		}
@@ -73,7 +73,7 @@ func BenchmarkRenderStrip(b *testing.B) {
 	mygo.RunOnMain(func() {
 		var strip *image.RGBA
 		for b.Loop() {
-			strip = renderStrip("Each window holds a little moon", strip)
+			strip = renderStrip("Each window holds a little moon", strip, defaultMenuWidth)
 		}
 	})
 }
@@ -84,9 +84,9 @@ func BenchmarkMenuScroll(b *testing.B) {
 		defer send(pool, "drain")
 		cell := send(class("NSImageCell"), "new")
 		defer send(cell, "release")
-		m := menuLyrics{button: statusButton(cell)}
-		m.strip = renderStrip("The river bends beneath the tracks, and morning finds us on the coast", nil)
-		overflow := m.strip.Rect.Dx() - menuTextWidth*menuScale
+		m := menuLyrics{width: defaultMenuWidth, button: statusButton(cell)}
+		m.strip = renderStrip("The river bends beneath the tracks, and morning finds us on the coast", nil, defaultMenuWidth)
+		overflow := m.strip.Rect.Dx() - defaultMenuWidth*menuScale
 		left := 0.0
 		for b.Loop() {
 			if !m.button.setImage(m.viewport(left)) {

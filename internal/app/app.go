@@ -81,9 +81,10 @@ type app struct {
 	showInDock               *ui.Signal[bool]
 	clickThrough, secondLine *ui.Signal[bool]
 	fontSize                 *ui.Signal[int]
+	menuWidth                *ui.Signal[float64]
 	settingsPath             string
 	position                 *mygo.Point
-	saveMove                 *time.Timer
+	saveTimer                *time.Timer
 	library                  *lyrics.Library
 	track                    player.Playback
 	commands                 chan command
@@ -130,9 +131,9 @@ func (a *app) close() {
 	a.stopPlayer()
 	a.stopLookup()
 	player.Close()
-	if a.saveMove != nil {
-		a.saveMove.Stop()
-		a.saveMove = nil
+	if a.saveTimer != nil {
+		a.saveTimer.Stop()
+		a.saveTimer = nil
 		a.writeSettings()
 	}
 	if a.timer != nil {
